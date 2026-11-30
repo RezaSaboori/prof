@@ -1,0 +1,339 @@
+import json
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import requests
+from django.test import RequestFactory, TestCase, override_settings
+
+from .views_mentor import start_custom, start_mentor, mentor_status, mentor_acknowledge, mentor_stop
+from .models import MentorRun
+from django.contrib.auth import get_user_model
+from django.conf import settings
+from .services.mentor_tracking import reconcile
+
+
+@override_settings(SUPABASE_URL='https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY='test-key',
+                   N8N_GATEWAY_URL_MENTOR='https://n8n.example/webhook/mentor',
+                   N8N_GATEWAY_SECRET_HEADER_VALUE_MENTOR='test-secret', N8N_API_KEY='test-api-key')
+class MentorStartTests(TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.user = get_user_model().objects.create_user(username='member', email='member@example.com')
+        self.api = patch('apps.dashboard.views_mentor.api_get', return_value={'active': True}).start()
+        self.addCleanup(patch.stopall)
+
+    def send(self, data):
+        request = self.factory.post('/dashboard/api/mentor/start/', data=json.dumps(data), content_type='application/json')
+        request.user = self.user
+        return start_mentor(request)
+
+    @patch('apps.dashboard.views_mentor.requests.post')
+    @patch('apps.dashboard.views_mentor.requests.get')
+    def test_resolves_supabase_id_and_sends_exact_array(self, get, post):
+        get.return_value.json.return_value = [{'id': 3}]
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {'message': 'Workflow was started'}
+        response = self.send({'max_jobs': 8, 'user_id': 123})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(json.loads(response.content)['success'])
+        self.assertEqual(get.call_args.kwargs['params'], {'email': 'eq.member@example.com', 'select': 'id,work_style,blocked_industries,blocked_companies,blocked_titles,blocked_details', 'limit': 2})
+        self.assertEqual(post.call_args.kwargs['json'], [{'user_id': 3, 'max_jobs': 8, 'request_id': str(MentorRun.objects.get().pk)}])
+        self.assertEqual(post.call_args.kwargs['headers']['Content-Type'], 'application/json')
+        post.assert_called_once()
+
+    @patch('apps.dashboard.views_mentor.requests.post')
+    @patch('apps.dashboard.views_mentor.requests.get')
+    def test_invalid_counts_and_bodies_do_not_call_upstream(self, get, post):
+        for data in ({}, [], None, {'max_jobs': True}, {'max_jobs': '8'}, {'max_jobs': 0}, {'max_jobs': -1}, {'max_jobs': 1.5}):
+            with self.subTest(data=data):
+                self.assertEqual(self.send(data).status_code, 400)
+        get.assert_not_called()
+        post.assert_not_called()
+
+    @patch('apps.dashboard.views_mentor.requests.post')
+    @patch('apps.dashboard.views_mentor.requests.get')
+    def test_missing_or_ambiguous_profile_does_not_start(self, get, post):
+        for rows in ([], [{'id': 3}, {'id': 4}]):
+            get.return_value.json.return_value = rows
+            self.assertEqual(self.send({'max_jobs': 1}).status_code, 409)
+        post.assert_not_called()
+
+    @patch('apps.dashboard.views_mentor.requests.post')
+    @patch('apps.dashboard.views_mentor.requests.get')
+    def test_timeout_is_not_retried(self, get, post):
+        get.return_value.json.return_value = [{'id': 3}]
+        post.side_effect = requests.Timeout()
+        self.assertEqual(self.send({'max_jobs': 1}).status_code, 202)
+        self.assertEqual(MentorRun.objects.get().status, 'unknown')
+        post.assert_called_once()
+
+    @patch('apps.dashboard.views_mentor.requests.post')
+    @patch('apps.dashboard.views_mentor.requests.get')
+    def test_rejected_start_and_error_acknowledgement(self, get, post):
+        get.return_value.json.return_value = [{'id': 3}]
+        for status, body in ((404, {}), (500, {}), (302, {}), (200, {'success': False}), (200, {'error': 'failed'})):
+            post.return_value.status_code = status
+            post.return_value.json.return_value = body
+            self.assertEqual(self.send({'max_jobs': 1}).status_code, 502)
+
+    def test_login_and_post_required(self):
+        self.user = SimpleNamespace(is_authenticated=False)
+        self.assertEqual(self.send({'max_jobs': 1}).status_code, 401)
+        request = self.factory.get('/dashboard/api/mentor/start/')
+        request.user = SimpleNamespace(is_authenticated=True)
+        self.assertEqual(start_mentor(request).status_code, 405)
+
+
+    @patch('apps.dashboard.views_mentor.requests.post')
+    @patch('apps.dashboard.views_mentor.requests.get')
+    def test_webhook_starts_without_api_key(self, get, post):
+        get.return_value.json.return_value = [{'id': 3}]
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {'message': 'Workflow was started'}
+        with override_settings(N8N_API_KEY=''):
+            self.assertEqual(self.send({'max_jobs': 1}).status_code, 200)
+        self.assertEqual(MentorRun.objects.get().status, 'running')
+        post.assert_called_once()
+        self.api.assert_not_called()
+
+    @patch('apps.dashboard.views_mentor.requests.post')
+    def test_duplicate_start_returns_existing_run(self, post):
+        run = MentorRun.objects.create(user=self.user, max_jobs=2, status='running')
+        with patch('apps.dashboard.views_mentor.reconcile', return_value=run):
+            response = self.send({'max_jobs': 8})
+        self.assertEqual(json.loads(response.content)['run']['id'], str(run.pk))
+        post.assert_not_called()
+
+    def test_status_and_ack_are_shared_but_owner_scoped(self):
+        run = MentorRun.objects.create(user=self.user, max_jobs=2, status='failed', message='Workflow error. Please contact support.')
+        request = self.factory.get('/dashboard/api/mentor/status/')
+        request.user = self.user
+        self.assertEqual(json.loads(mentor_status(request).content)['run']['status'], 'failed')
+        # Another session with the same account sees exactly the same durable record.
+        request.user = get_user_model().objects.get(pk=self.user.pk)
+        self.assertEqual(json.loads(mentor_status(request).content)['run']['id'], str(run.pk))
+        other = get_user_model().objects.create_user(username='other')
+        request.user = other
+        self.assertEqual(json.loads(mentor_status(request).content)['run']['status'], 'idle')
+        ack = self.factory.post('/ack', data=json.dumps({'id': str(run.pk)}), content_type='application/json')
+        ack.user = other
+        mentor_acknowledge(ack)
+        run.refresh_from_db()
+        self.assertFalse(run.acknowledged)
+        ack.user = self.user
+        mentor_acknowledge(ack)
+        run.refresh_from_db()
+        self.assertTrue(run.acknowledged)
+
+    def execution(self, run, status):
+        return {'id': '123', 'status': status,
+                'workflowData': {'nodes': [{'name': 'Webhook', 'type': 'n8n-nodes-base.webhook'}]},
+                'data': {'resultData': {'runData': {'Webhook': [{'data': {'main': [[{'json': {'body': [{'request_id': str(run.pk), 'user_id': 3}]}}]]}}]}}}}
+
+    @patch('apps.dashboard.services.mentor_tracking.api_get')
+    def test_reconcile_matches_request_not_latest_execution(self, api):
+        run = MentorRun.objects.create(user=self.user, profile_id=3, max_jobs=2, status='running')
+        unrelated = self.execution(run, 'success')
+        unrelated['data']['resultData']['runData']['Webhook'][0]['data']['main'][0][0]['json']['body'][0]['request_id'] = 'another-request'
+        api.return_value = {'data': [unrelated, self.execution(run, 'error')]}
+        reconcile(run)
+        self.assertEqual(run.status, 'failed')
+        self.assertEqual(run.execution_id, '123')
+
+    @patch('apps.dashboard.services.mentor_tracking.verify_saved', return_value=True)
+    @patch('apps.dashboard.services.mentor_tracking.api_get')
+    def test_completion_records_verified_save(self, api, verify):
+        run = MentorRun.objects.create(user=self.user, profile_id=3, max_jobs=2, status='running', execution_id='123')
+        api.return_value = self.execution(run, 'success')
+        reconcile(run)
+        self.assertEqual(run.status, 'completed')
+        self.assertTrue(run.supabase_saved)
+
+    @patch('apps.dashboard.services.mentor_tracking.api_get', side_effect=requests.Timeout())
+    def test_monitor_outage_does_not_invent_workflow_failure(self, api):
+        run = MentorRun.objects.create(user=self.user, max_jobs=2, status='running')
+        reconcile(run)
+        self.assertEqual(run.status, 'running')
+        self.assertIn('cannot check', run.message)
+
+
+    @patch('apps.dashboard.services.mentor_tracking.requests.get')
+    def test_saved_results_require_owner_scoped_readback_and_matching_content(self, get):
+        from .services.mentor_tracking import verify_saved
+        run = MentorRun.objects.create(user=self.user, profile_id=3, max_jobs=2)
+        execution = {'workflowData': {'nodes': [{'name': 'save', 'type': 'n8n-nodes-base.supabase', 'parameters': {'tableId': 'search_history', 'operation': 'create'}}]},
+                     'data': {'resultData': {'runData': {'save': [{'data': {'main': [[{'json': {'id': 7, 'status': 'completed'}}]]}}]}}}}
+        get.return_value.json.return_value = [{'id': 7, 'status': 'completed'}]
+        self.assertTrue(verify_saved(execution, run))
+        self.assertEqual(get.call_args.kwargs['params']['user_id'], 'eq.3')
+        get.return_value.json.return_value = [{'id': 7, 'status': 'running'}]
+        self.assertFalse(verify_saved(execution, run))
+        get.return_value.json.return_value = []
+        self.assertFalse(verify_saved(execution, run))
+        self.assertIsNone(verify_saved({'workflowData': {'nodes': []}}, run))
+
+
+    @patch('apps.dashboard.views_mentor.requests.post')
+    def test_stop_is_owner_scoped_durable_and_django_only(self, post):
+        run = MentorRun.objects.create(user=self.user, max_jobs=2, status='running')
+        request = self.factory.post('/stop', data=json.dumps({'id': str(run.pk)}), content_type='application/json')
+        request.user = get_user_model().objects.create_user(username='other')
+        self.assertEqual(mentor_stop(request).status_code, 404)
+        run.refresh_from_db()
+        self.assertEqual(run.status, 'running')
+        request.user = self.user
+        self.assertEqual(mentor_stop(request).status_code, 200)
+        run.refresh_from_db()
+        self.assertEqual(run.status, 'stopped')
+        self.assertTrue(run.acknowledged)
+        self.assertEqual(mentor_stop(request).status_code, 200)
+        post.assert_not_called()
+        self.api.assert_not_called()
+        status_request = self.factory.get('/status')
+        status_request.user = get_user_model().objects.get(pk=self.user.pk)
+        self.assertEqual(json.loads(mentor_status(status_request).content)['run']['status'], 'stopped')
+        # Stopping frees the active-request constraint for a subsequent search.
+        MentorRun.objects.create(user=self.user, max_jobs=1, status='starting')
+
+    def test_stop_rejects_invalid_ids_and_preserves_terminal_runs(self):
+        for payload in ({}, {'id': 'invalid'}, []):
+            request = self.factory.post('/stop', data=json.dumps(payload), content_type='application/json')
+            request.user = self.user
+            self.assertEqual(mentor_stop(request).status_code, 400)
+        run = MentorRun.objects.create(user=self.user, max_jobs=2, status='completed')
+        request = self.factory.post('/stop', data=json.dumps({'id': str(run.pk)}), content_type='application/json')
+        request.user = self.user
+        mentor_stop(request)
+        run.refresh_from_db()
+        self.assertEqual(run.status, 'completed')
+        request.user = SimpleNamespace(is_authenticated=False)
+        self.assertEqual(mentor_stop(request).status_code, 401)
+        request = self.factory.get('/stop')
+        self.assertEqual(mentor_stop(request).status_code, 405)
+
+    @patch('apps.dashboard.services.mentor_tracking.api_get')
+    def test_inflight_reconciliation_cannot_revive_stopped_run(self, api):
+        run = MentorRun.objects.create(user=self.user, profile_id=3, max_jobs=2, status='running', execution_id='123')
+        def response(*args, **kwargs):
+            MentorRun.objects.filter(pk=run.pk).update(status='stopped', acknowledged=True, message='')
+            return self.execution(run, 'success')
+        api.side_effect = response
+        reconcile(run)
+        self.assertEqual(run.status, 'stopped')
+
+
+    @override_settings(N8N_GATEWAY_URL_SEARCH='https://n8n.example/webhook/search',
+                       N8N_GATEWAY_SECRET_HEADER_VALUE_SEARCH='search-secret')
+    @patch('apps.dashboard.views_mentor.requests.post')
+    @patch('apps.dashboard.views_mentor.requests.get')
+    def test_each_filled_preference_selects_search_with_structured_keywords(self, get, post):
+        from .services.search_preferences import PREFERENCE_LABELS
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {'message': 'Workflow was started'}
+        for field, label in PREFERENCE_LABELS.items():
+            with self.subTest(field=field):
+                get.return_value.json.return_value = [{'id': 3, field: [' Remote ', '', 'Remote']}]
+                response = self.send({'max_jobs': 8, 'user_id': 999})
+                self.assertEqual(response.status_code, 200)
+                run = MentorRun.objects.get(pk=json.loads(response.content)['run']['id'])
+                self.assertEqual(run.mode, 'search')
+                self.assertEqual(post.call_args.args[0], 'https://n8n.example/webhook/search')
+                self.assertEqual(post.call_args.kwargs['json'], [{
+                    'user_id': 3, 'max_jobs': 8, 'request_id': str(run.pk), 'keywords': {label: ['Remote']}}])
+                self.assertEqual(post.call_args.kwargs['headers']['Search-Workflow-Secret'], 'search-secret')
+                self.assertNotIn('Mentor-Workflow-Secret', post.call_args.kwargs['headers'])
+                self.assertEqual(self.api.call_args.args[0], '/workflows/' + settings.N8N_SEARCH_WORKFLOW_ID)
+                MentorRun.objects.filter(pk=run.pk).update(status='stopped')
+
+    @patch('apps.dashboard.views_mentor.requests.post')
+    @patch('apps.dashboard.views_mentor.requests.get')
+    def test_empty_preferences_route_to_mentor(self, get, post):
+        get.return_value.json.return_value = [{'id': 3, 'work_style': ' [] ', 'blocked_titles': [' ', ''],
+                                               'blocked_industries': None, 'blocked_companies': '', 'blocked_details': []}]
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {}
+        self.assertEqual(self.send({'max_jobs': 2}).status_code, 200)
+        self.assertEqual(post.call_args.args[0], 'https://n8n.example/webhook/mentor')
+        self.assertNotIn('keywords', post.call_args.kwargs['json'][0])
+        self.assertEqual(MentorRun.objects.get().mode, 'mentor')
+
+    def test_preference_payload_decodes_saved_json_and_preserves_tags(self):
+        from .services.search_preferences import preference_keywords
+        self.assertEqual(preference_keywords({
+            'work_style': 'Remote', 'blocked_titles': '["Unpaid Intern", "Sales, Junior"]',
+            'blocked_details': [' Night shifts ', 'Night shifts'], 'blocked_companies': {},
+        }), {'Work Style': ['Remote'], 'Blocked Titles': ['Unpaid Intern', 'Sales, Junior'], 'Blocked Details': ['Night shifts']})
+
+    @patch('apps.dashboard.services.mentor_tracking.api_get')
+    def test_search_run_reconciles_against_search_workflow(self, api):
+        from django.conf import settings
+        run = MentorRun.objects.create(user=self.user, profile_id=3, max_jobs=2, mode='search', status='running')
+        api.return_value = {'data': [self.execution(run, 'error')]}
+        reconcile(run)
+        self.assertEqual(api.call_args.kwargs['workflowId'], settings.N8N_SEARCH_WORKFLOW_ID)
+        self.assertEqual(run.status, 'failed')
+
+
+    def custom(self, payload):
+        request = self.factory.post('/dashboard/api/jobs/custom/start/', data=json.dumps(payload), content_type='application/json')
+        request.user = self.user
+        return start_custom(request)
+
+    @override_settings(N8N_API_KEY='', N8N_GATEWAY_URL_CUSTOM='https://n8n.example/webhook/custom',
+                       N8N_GATEWAY_SECRET_HEADER_VALUE_CUSTOM='custom-secret')
+    @patch('apps.dashboard.views_mentor.requests.post')
+    @patch('apps.dashboard.views_mentor.requests.get')
+    def test_custom_sends_link_and_signed_in_profile_without_preferences(self, get, post):
+        url = 'https://www.linkedin.com/jobs/view/1234567890/?trackingId=test'
+        get.return_value.json.return_value = [{'id': 3, 'work_style': ['Remote']}]
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {'message': 'Workflow was started'}
+        response = self.custom({'input': ' ' + url + ' ', 'user_id': 999, 'max_jobs': 999})
+        self.assertEqual(response.status_code, 200)
+        run = MentorRun.objects.get()
+        self.assertEqual((run.mode, run.max_jobs, run.input_url), ('custom', 1, url))
+        self.assertEqual(post.call_args.args[0], 'https://n8n.example/webhook/custom')
+        self.assertEqual(post.call_args.kwargs['json'], [{'user_id': 3, 'input': url, 'request_id': str(run.pk)}])
+        self.assertEqual(post.call_args.kwargs['headers']['Custom-Workflow-Secret'], 'custom-secret')
+        self.assertEqual(get.call_args.kwargs['params']['select'], 'id')
+        self.api.assert_not_called()
+        # Repeated submission must not dispatch the same link twice.
+        self.assertEqual(self.custom({'input': url}).status_code, 200)
+        post.assert_called_once()
+        self.assertEqual(self.custom({'input': 'https://linkedin.com/jobs/view/999/'}).status_code, 409)
+        post.assert_called_once()
+
+    @patch('apps.dashboard.views_mentor.requests.post')
+    @patch('apps.dashboard.views_mentor.requests.get')
+    def test_invalid_custom_links_do_not_contact_services(self, get, post):
+        for value in (None, '', '  ', 123, 'javascript:alert(1)', 'http://localhost/jobs/view/123',
+                      'https://linkedin.com.evil.example/jobs/view/123', 'https://linkedin.com/feed/',
+                      'https://user:secret@linkedin.com/jobs/view/123', 'https://linkedin.com:9999/jobs/view/123'):
+            with self.subTest(value=value):
+                self.assertEqual(self.custom({'input': value}).status_code, 400)
+        get.assert_not_called()
+        post.assert_not_called()
+
+    @patch('apps.dashboard.views_mentor.requests.post')
+    def test_custom_respects_active_request_and_login(self, post):
+        MentorRun.objects.create(user=self.user, max_jobs=1, status='running', mode='search')
+        self.assertEqual(self.custom({'input': 'https://linkedin.com/jobs/view/123/'}).status_code, 409)
+        self.user = SimpleNamespace(is_authenticated=False)
+        self.assertEqual(self.custom({'input': 'https://linkedin.com/jobs/view/123/'}).status_code, 401)
+        post.assert_not_called()
+
+    @override_settings(N8N_API_KEY='')
+    @patch('apps.dashboard.views_mentor.requests.post', side_effect=requests.Timeout())
+    @patch('apps.dashboard.views_mentor.requests.get')
+    def test_custom_timeout_remains_unknown_and_can_be_stopped(self, get, post):
+        get.return_value.json.return_value = [{'id': 3}]
+        response = self.custom({'input': 'https://linkedin.com/jobs/view/123/'})
+        self.assertEqual(response.status_code, 202)
+        run = MentorRun.objects.get()
+        self.assertEqual((run.mode, run.status), ('custom', 'unknown'))
+        request = self.factory.post('/stop', data=json.dumps({'id': str(run.pk)}), content_type='application/json')
+        request.user = self.user
+        self.assertEqual(mentor_stop(request).status_code, 200)
+        run.refresh_from_db()
+        self.assertEqual(run.status, 'stopped')
+        post.assert_called_once()

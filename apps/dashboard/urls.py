@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from .views_mentor import start_mentor, start_custom, mentor_status, mentor_acknowledge, mentor_stop
 from .views_payments import (
     create_balance_checkout_session_view,
     stripe_webhook,
@@ -12,6 +13,11 @@ from .views_webhook import (
 app_name = 'dashboard'
 
 urlpatterns = [
+    path('api/mentor/start/', start_mentor, name='mentor_start'),
+    path('api/jobs/custom/start/', start_custom, name='custom_start'),
+    path('api/mentor/status/', mentor_status, name='mentor_status'),
+    path('api/mentor/acknowledge/', mentor_acknowledge, name='mentor_acknowledge'),
+    path('api/mentor/stop/', mentor_stop, name='mentor_stop'),
     path('', views.index, name='index'),
     path('infos/', views.infos, name='infos'),
     path('jobs/', views.jobs, name='jobs'),

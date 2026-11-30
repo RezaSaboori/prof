@@ -153,7 +153,7 @@ function initAuthModal() {
     const titleEl     = document.getElementById('notifyModalTitle');
     const bodyEl      = document.getElementById('notifyModalBody');
     const okBtn       = document.getElementById('notifyModalOkBtn');
-    const closeBtn    = overlay ? overlay.querySelector('.notify-modal-close') : null;
+    const closeBtn    = overlay ? overlay.querySelector('.auth-modal-close') : null;
 
     if (!overlay || !panel || !categoryEl || !titleEl || !bodyEl || !okBtn || !closeBtn) return;
 

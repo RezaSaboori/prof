@@ -249,6 +249,43 @@
 }
 
 /* Start Button */
+.job-mode-panel--find {
+    flex-wrap: wrap;
+}
+
+.job-run-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-sm);
+    flex: 1;
+    min-width: 0;
+}
+
+.job-run-actions:has(.job-action-stop-btn:not([hidden])) {
+    flex-basis: 144px;
+}
+
+.job-action-stop-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 var(--touch-target-min);
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
+    border: none;
+    border-radius: var(--border-radius-pill);
+    color: var(--color-gray1);
+    cursor: pointer;
+}
+
+.job-action-stop-btn[hidden] { display: none; }
+.job-action-stop-btn svg { width: 18px; height: 18px; position: relative; z-index: 1; }
+.job-action-stop-btn:focus-visible {
+    outline: var(--border-width-normal) solid var(--color-blue);
+    outline-offset: var(--spacing-xs);
+}
+.job-action-stop-btn:disabled { cursor: wait; opacity: 0.65; }
+
 .job-action-start-btn {
     flex: 1;
     height: 44px;
@@ -268,8 +305,35 @@
     transform: translateY(1px);
 }
 
+.job-action-start-btn:disabled {
+    cursor: wait;
+}
+
+.job-action-start-btn[data-state="loading"] {
+    gap: 8px;
+}
+
+.job-action-spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: job-action-spin 0.8s linear infinite;
+}
+
+@keyframes job-action-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .job-action-spinner { animation: none; }
+}
+
 /* Take a Job Link Input Row */
 .job-link-wrapper {
+    flex: 1;
+    min-width: 0;
     width: 100%;
     min-height: 48px;
     border-radius: var(--border-radius-pill) !important;
@@ -284,8 +348,8 @@
 
 .job-link-submit-btn {
     position: relative;
-    width: 30px;
-    height: 30px;
+    width: var(--touch-target-min);
+    height: var(--touch-target-min);
     border-radius: var(--border-radius-pill);
     border: none;
     display: inline-flex;
@@ -311,6 +375,12 @@
 
 .job-link-submit-btn:active {
     transform: scale(0.92);
+}
+
+.job-link-submit-btn:disabled { cursor: wait; }
+.job-link-submit-btn:focus-visible {
+    outline: var(--border-width-normal) solid var(--color-blue);
+    outline-offset: var(--spacing-xs);
 }
 
 .job-document-support-link {

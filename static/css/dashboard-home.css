@@ -233,6 +233,12 @@
 .message-card__body {
     position: relative;
     z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--spacing-md);
+    flex: 1;
+    min-height: 0;
 }
 
 
@@ -243,6 +249,50 @@
     color: var(--color-gray8);
     line-height: 1.5;
     margin: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+}
+
+.message-card__action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    min-width: var(--touch-target-min);
+    min-height: var(--touch-target-min);
+    padding: var(--spacing-xs) var(--spacing-lg);
+    border: none;
+    border-radius: var(--border-radius-pill);
+    font-family: var(--font-family-base);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: var(--line-height-base);
+    color: var(--color-gray9);
+    cursor: pointer;
+}
+
+.message-card__action span {
+    position: relative;
+    z-index: 1;
+}
+
+.message-card__action[hidden] {
+    display: none;
+}
+
+.message-card__action:hover:not(:disabled) {
+    color: var(--color-gray12);
+}
+
+.message-card__action:focus-visible {
+    outline: var(--border-width-normal) solid var(--color-blue);
+    outline-offset: var(--spacing-xs);
+}
+
+.message-card__action:disabled {
+    opacity: 0.65;
+    cursor: wait;
 }
 
 
@@ -261,6 +311,16 @@
 /* ============================================
    BALANCE CARD — Credit-card style
    ============================================ */
+/* Keep peer cards aligned when the running actions need a second footer row. */
+@media (min-width: 981px) {
+    .dashboard-cards-grid .message-card,
+    .dashboard-cards-grid .job-actions-card,
+    .dashboard-cards-grid .balance-card {
+        height: auto;
+        min-height: 240px;
+    }
+}
+
 .balance-card {
     position: relative;
     border-radius: var(--border-radius-container-md);
