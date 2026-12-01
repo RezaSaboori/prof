@@ -1,0 +1,356 @@
+/* ============================================================
+   UI INPUT SYSTEM — shared primitives
+   All input variants build on the pill-shell (.ui-input-shell)
+   which mirrors the established .s2-panel-header__search-box
+   visual language from datasaz.
+   ============================================================ */
+
+/* ── Shell (pill wrapper) ────────────────────────────────────── */
+/*
+ * Used by: TextInput, NumberInput, SearchInput, DropdownInput
+ * Wrap any input variant with this to get the glass-pill look.
+ */
+
+:root {
+  --ui-input-radius: var(--border-radius-2xl);
+  --ui-input-action-size: var(--button-height-inset);
+  --ui-input-action-inset: calc(var(--spacing-xs) - var(--border-width-thin));
+  --ui-input-max-text-height: 6rem;
+}
+
+.ui-input-shell {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  gap: var(--spacing-xs);
+  border: var(--ui-stroke);
+  border-radius: var(--ui-input-radius);
+  padding-inline: var(--spacing-xs);
+  min-block-size: var(--control-height);
+  background-color: var(--color-gray1);
+  box-sizing: border-box;
+}
+
+/* ── Growable shell: TextInput/SearchInput with multiline prop ── */
+.ui-input-shell--grow {
+  align-items: flex-start;
+}
+
+.ui-input-shell--grow > .dz-icon-btn {
+  margin-block-start: var(--ui-input-action-inset);
+}
+
+/* ── Persian locale modifier ─────────────────────────────────── */
+/*
+ * Apply to the shell when inputs contain Persian/Arabic text.
+ * Usage: <TextInput className="ui-input-shell--persian" ... />
+ */
+
+.ui-input-shell--persian .ui-input-field {
+  font-family: var(--font-family-control-persian);
+}
+
+/* ── Bare text/number field (sits inside the shell) ──────────── */
+
+.ui-input-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--color-gray12);
+  font-size: var(--font-size-control);
+  font-family: var(--font-family-control);
+  font-weight: var(--font-weight-control-value);
+  line-height: var(--line-height-normal);
+  padding: 0 var(--spacing-sm);
+  text-align: start;
+  align-self: stretch;
+  min-block-size: 0;
+}
+
+.ui-input-field:is([dir="ltr"], [type="email"], [type="tel"]),
+.ui-input-shell--persian .ui-input-field:is([type="email"], [type="tel"]) {
+  font-family: var(--font-family-control-latin);
+}
+
+.ui-input-field::placeholder { font-size: inherit; font-weight: inherit; }
+
+.ui-input-field::placeholder,
+.ui-dropdown__text--placeholder { color: var(--color-gray8); }
+
+/* Textarea variant for growable TextInput / SearchInput */
+/* glass-layout-clip: Scroll text within the bounded field. */
+.ui-input-field--textarea {
+  box-sizing: border-box;
+  resize: none;
+  overflow-y: auto;
+  padding-block: max(var(--spacing-xs), calc((var(--control-height) - 2 * var(--border-width-thin) - 1lh) / 2));
+  max-block-size: calc(var(--ui-input-max-text-height) - 2 * var(--border-width-thin));
+  min-block-size: calc(var(--control-height) - 2 * var(--border-width-thin));
+}
+
+.ui-input-field--textarea[rows="1"]:placeholder-shown {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+
+/* ── Icon button inside the shell ────────────────────────────── */
+
+.ui-input-shell .dz-icon-btn {
+  background-color: var(--color-gray2);
+  flex-shrink: 0;
+  --dz-icon-btn-size: var(--ui-input-action-size);
+}
+
+.ui-input-shell--with-action { padding-inline-end: 0; }
+
+.ui-input-shell > .ui-input-action-slot {
+  /* The inset surface sits inside the border while the button spans the full height. */
+  margin-block: calc(-1 * var(--border-width-thin));
+  margin-inline-end: calc(-1 * var(--border-width-thin));
+}
+
+.ui-search-input { align-items: center; }
+
+.ui-search-input__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--control-height);
+  block-size: var(--control-height);
+}
+
+.ui-search-input__glyph {
+  display: grid;
+  place-items: center;
+  inline-size: var(--ui-input-action-size);
+  block-size: var(--ui-input-action-size);
+  border-radius: var(--border-radius-pill);
+  color: var(--color-gray11);
+}
+
+.ui-search-input .ui-search-input__icon > button { color: var(--color-gray11); }
+
+.ui-search-input__glyph > svg {
+  inline-size: var(--button-icon-size);
+  block-size: var(--button-icon-size);
+}
+
+/* ── Dropdown ────────────────────────────────────────────────── */
+
+.ui-dropdown { inline-size: 100%; min-inline-size: 0; }
+
+.ui-dropdown__trigger {
+  color: var(--color-gray12);
+  cursor: pointer;
+  font-family: var(--font-family-control-latin);
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-control-value);
+  text-align: start;
+}
+
+.ui-dropdown__trigger:disabled { cursor: not-allowed; opacity: .65; }
+
+.ui-dropdown__text {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-inline: var(--spacing-sm);
+  text-align: start;
+}
+
+.ui-dropdown__chevron.glass {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--ui-input-action-size);
+  block-size: var(--ui-input-action-size);
+  margin-block: var(--ui-input-action-inset);
+  border-radius: var(--border-radius-pill);
+  background-color: var(--color-gray2);
+}
+
+.ui-chevron-icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+  transition: transform var(--motion-duration-normal) var(--motion-easing-easeInOut);
+}
+
+.ui-chevron-icon--open { transform: rotate(180deg); }
+
+.ui-dropdown__panel {
+  --container-radius: var(--ui-input-radius);
+  --container-padding: var(--spacing-xs);
+  --dropdown-option-radius: max(0px, calc(var(--container-radius) - var(--container-padding)));
+  gap: var(--spacing-sm);
+  position: fixed;
+  z-index: 9999;
+  border: var(--ui-stroke);
+  background: var(--color-gray1);
+  box-shadow: var(--elevation-4);
+}
+
+.ui-dropdown__search-shell {
+  border-radius: var(--dropdown-option-radius);
+  flex: none;
+  background: var(--color-gray2);
+}
+
+.ui-dropdown__panel[dir] :is(.ui-dropdown__item, .ui-input-field) { text-align: start; }
+.ui-dropdown[dir="rtl"] .ui-dropdown__trigger,
+.ui-dropdown__panel[dir="rtl"] :is(.ui-dropdown__item, .ui-input-field) {
+  font-family: var(--font-family-control-persian);
+}
+.ui-dropdown__panel[dir="ltr"] .ui-input-field { font-family: var(--font-family-control-latin); }
+
+/* glass-layout-clip: Keep option scrolling inside the dropdown. */
+
+.ui-dropdown__list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  border-radius: var(--dropdown-option-radius);
+  overflow-y: auto;
+  max-block-size: 250px;
+}
+
+.ui-dropdown__list:focus-visible { outline: none; }
+
+.ui-dropdown__item {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+  padding: max(var(--spacing-xs), calc((var(--control-height) - 1lh) / 2));
+  border-radius: var(--dropdown-option-radius);
+  font-size: var(--font-size-control);
+  font-family: var(--font-family-control-latin);
+  font-weight: var(--font-weight-control-value);
+  color: var(--color-gray11);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.ui-dropdown__item[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+
+.ui-dropdown__item--empty {
+  color: var(--color-gray9);
+  cursor: default;
+  font-size: var(--font-size-control-sm);
+}
+
+.ui-dropdown__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-xs);
+}
+
+.ui-dropdown__check {
+  inline-size: 1rem;
+  flex: none;
+  font-size: var(--font-size-xs);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-chevron-icon { transition: none; }
+}
+
+/* ── RadioToggle (Required?) ─────────────────────────────────── */
+/*
+ * Standalone pill-button toggle. Replaces s2-required-toggle
+ * in datasaz; generic enough for any boolean toggle.
+ */
+
+.ui-radio-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  min-block-size: var(--control-height-compact);
+  cursor: pointer;
+  font-size: var(--font-size-control-sm);
+  font-family: var(--font-family-control);
+  color: var(--color-gray9);
+  font-weight: var(--font-weight-control-label);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color var(--motion-duration-normal) var(--motion-easing-easeInOut);
+}
+
+.ui-radio-toggle__dot {
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--border-radius-circle);
+  flex-shrink: 0;
+  transition:
+    background var(--motion-duration-normal) var(--motion-easing-easeInOut),
+    box-shadow var(--motion-duration-normal) var(--motion-easing-easeInOut);
+}
+
+.ui-radio-toggle__label {
+  padding: 0px 0 0 0;
+}
+
+.ui-radio-toggle--checked .ui-radio-toggle__label {
+  color: var(--color-red);
+}
+
+/* ── Number input — hide spinner arrows ──────────────────────── */
+
+.ui-input-field[type="number"]::-webkit-inner-spin-button,
+.ui-input-field[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.ui-input-field[type="number"] {
+  -moz-appearance: textfield;
+}
+
+.ui-input-shell:has(.ui-input-field[aria-invalid="true"]),
+.ui-dropdown__trigger[data-invalid="true"] { border-color: var(--color-error); }
+
+.ui-input-shell:focus,
+.ui-input-shell:has(.ui-input-field:focus),
+.ui-dropdown__panel:has(.ui-dropdown__list:focus-visible):not(:has([data-active="true"])) {
+  border-color: var(--color-blue);
+  outline: none;
+}
+
+.ui-input-shell button.dz-icon-btn:focus-visible,
+.ui-radio-toggle:focus-visible {
+  outline: var(--border-width-normal) solid var(--color-blue);
+  outline-offset: var(--border-width-normal);
+}
+
+@media (max-width: 960px), (pointer: coarse) {
+  .ui-input-field,
+  .ui-dropdown__text {
+    line-height: var(--line-height-relaxed);
+  }
+
+  .ui-input-shell button.dz-icon-btn .dz-icon-btn__icon {
+    inline-size: 18px;
+    block-size: 18px;
+  }
+
+  .ui-dropdown__text {
+    padding-block: var(--spacing-xs);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ui-chevron-icon {
+    inline-size: 18px;
+    block-size: 18px;
+  }
+
+  .ui-radio-toggle { min-inline-size: var(--control-touch-target); }
+}

@@ -1,0 +1,39 @@
+/* Page wrappers own the safe-area-aware gutters and width cap. */
+:root {
+  --page-max-width: 96rem;
+  /* Keep mobile gutters fixed, then grow to 32px at 1024px and 48px at 1440px. */
+  --page-gutter: calc(
+    clamp(var(--spacing-md), var(--spacing-md) + (100vw - 960px) / 4, var(--spacing-xl)) +
+    clamp(0px, (100vw - 1280px) / 10, var(--spacing-md))
+  );
+  --page-gutter-left: max(var(--page-gutter), env(safe-area-inset-left, 0px));
+  --page-gutter-right: max(var(--page-gutter), env(safe-area-inset-right, 0px));
+}
+
+.page-container,
+.page-content {
+  inline-size: 100%;
+  max-inline-size: calc(var(--page-max-width) + var(--page-gutter-left) + var(--page-gutter-right));
+  box-sizing: border-box;
+  margin-inline: auto;
+  padding-left: var(--page-gutter-left);
+  padding-right: var(--page-gutter-right);
+}
+
+.page-content {
+  padding-block: var(--spacing-xl);
+}
+
+/* Fluid variant — no max-width cap, for full-bleed sections */
+.page-content--fluid {
+  max-inline-size: none;
+}
+
+/* Narrow variant — for forms, single-column reading content */
+.page-content--narrow {
+  max-inline-size: 760px;
+}
+
+@media (max-width: 960px) {
+  .page-content { padding-block: var(--spacing-lg); }
+}

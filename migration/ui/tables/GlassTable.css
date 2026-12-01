@@ -1,0 +1,75 @@
+.audit-panel.container {
+  --audit-scroll-inset: var(--spacing-sm);
+  --audit-row-radius: max(0px, calc(var(--container-radius) - var(--container-padding) - var(--audit-scroll-inset)));
+  --audit-row-surface: color-mix(in srgb, var(--color-gray1) 76%, var(--color-gray2));
+  container-type: inline-size;
+  overflow: visible;
+  overflow-wrap: break-word;
+}
+
+.audit-panel__header, .audit-panel__body, .audit-panel__footer { position: relative; min-inline-size: 0; }
+.audit-panel__header { align-items: stretch; flex-direction: column; }
+.audit-panel__footer { display: flex; justify-content: center; }
+/* glass-layout-clip: Keep the table sticky header inside its two-axis scrollport. */
+.audit-panel__body { overflow: auto; max-block-size: min(64vh, 36rem); }
+.audit-panel__body:focus-visible { outline: var(--border-width-thin) solid var(--color-blue); outline-offset: var(--spacing-xs); }
+
+/* Keep the first RTL columns at the initial scroll position. */
+.audit-panel__body:dir(rtl):has(> .audit-panel__scroll-content) {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+}
+
+.audit-panel__scroll-content {
+  flex: none;
+  min-inline-size: 100%;
+  inline-size: max-content;
+  padding-inline: var(--audit-scroll-inset);
+}
+
+/* The native scrollbar is on the physical right in both reading directions. */
+.audit-panel__body:dir(rtl) > .audit-panel__scroll-content {
+  padding-inline-start: max(0px, calc(var(--audit-scroll-inset) - (100cqi - 100%)));
+}
+.audit-panel__body:dir(ltr) > .audit-panel__scroll-content {
+  padding-inline-end: max(0px, calc(var(--audit-scroll-inset) - (100cqi - 100%)));
+}
+
+.audit-table {
+  width: 100%;
+  min-inline-size: max-content;
+  border-collapse: separate;
+  border-spacing: 0 var(--spacing-xs);
+  font-family: var(--font-family-control);
+  font-size: var(--font-size-control-sm);
+  font-weight: var(--font-weight-control-value);
+}
+.audit-table :is(th, td > strong) { font-weight: var(--font-weight-control-label); }
+.audit-table :is(th, td) { padding: var(--spacing-sm) var(--spacing-md); text-align: center; }
+.audit-table thead {
+  position: sticky;
+  inset-block-start: var(--spacing-xs);
+  z-index: 1;
+}
+.audit-table th {
+  background-color: var(--color-gray2);
+  color: var(--color-gray12);
+  white-space: nowrap;
+}
+.audit-table td { background: var(--audit-row-surface); color: var(--color-gray11); max-inline-size: 24rem; overflow-wrap: anywhere; }
+.audit-table tr:hover td { background: var(--color-gray2); }
+.audit-table tr > :first-child { border-start-start-radius: var(--audit-row-radius); border-end-start-radius: var(--audit-row-radius); }
+.audit-table tr > :last-child { border-start-end-radius: var(--audit-row-radius); border-end-end-radius: var(--audit-row-radius); }
+.audit-table tr > :is(th, td) { border-block: var(--ui-stroke); }
+.audit-table tr > :first-child { border-inline-start: var(--ui-stroke); }
+.audit-table tr > :last-child { border-inline-end: var(--ui-stroke); }
+
+@media (max-width: 960px) {
+  .audit-panel__body { overscroll-behavior-inline: contain; }
+  .audit-panel__body:focus-visible {
+    outline-width: var(--border-width-normal);
+    outline-offset: var(--border-width-normal);
+  }
+  .audit-table :is(th, td) { padding-inline: var(--spacing-sm); }
+}
