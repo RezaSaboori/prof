@@ -5,6 +5,8 @@ import {
 } from "react";
 import type { ContainerVariant } from "./containerVariant";
 export type SurfaceMaterial =
+  | "black_glass"
+  | "transparent_black_glass"
   | "glass"
   | "glass-transparent"
   | "blue-glass"

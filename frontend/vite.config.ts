@@ -9,7 +9,8 @@ export default defineConfig(({ command }) => ({
   base: command === "build" ? "/static/frontend/" : "/",
   build: { manifest: true, sourcemap: true },
   server: {
-    port: 5173,
+    origin: "http://127.0.0.1:5183",
+    port: 5183,
     strictPort: true,
     cors: { origin: /^http:\/\/(localhost|127\.0\.0\.1):\d+$/ },
   },

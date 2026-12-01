@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Tab } from "@heroui/react";
 import { bootstrap } from "@/lib/bootstrap";
-import { GlassCard } from "@/components/ui/GlassCard";
+import { CardGrid } from "@/components/ui/CardGrid";
+import { GridCard } from "@/components/ui/GridCard";
 import { GlassTabs } from "@/components/ui/GlassTabs";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { StatefulGlassButton } from "@/components/ui/StatefulGlassButton";
@@ -15,6 +16,7 @@ import { useSearchRun } from "./useSearchRun";
 import { BalanceCard } from "./BalanceCard";
 import "./dashboard.css";
 export default function DashboardPage() {
+  const actionFormId = useId();
   const search = useSearchRun(),
     [mode, setMode] = useState("find"),
     [count, setCount] = useState(1),
@@ -40,10 +42,17 @@ export default function DashboardPage() {
   const unavailable = !ready || active || busy;
   return (
     <div className="page-content">
-      <div className="dashboard-grid">
-        <GlassCard
-          variant="container_compact_4xl"
-          className="dashboard-card"
+      <CardGrid
+        className="dashboard-grid"
+        minColumnWidth={200}
+        rowHeight="column"
+        columns={5}
+        mobileColumns={2}
+      >
+        <GridCard
+          size={2}
+          mobileSize={2}
+          className="dashboard-message"
           heading={
             <h1 className="dashboard-greeting">
               Hi {bootstrap.user?.displayName}
@@ -80,10 +89,59 @@ export default function DashboardPage() {
               </GlassButton>
             </>
           )}
-        </GlassCard>
-        <GlassCard
-          variant="container_compact_4xl"
-          className="dashboard-card dashboard-actions"
+        </GridCard>
+        <GridCard
+          size={2}
+          mobileSize={2}
+          className="dashboard-action"
+          footer={
+            <>
+              {mode === "find" ? (
+                <>
+                  <StatefulGlassButton
+                    type="submit"
+                    form={`${actionFormId}-${mode}`}
+                    state={busy || active ? "pending" : "ready"}
+                    label={
+                      busy || active
+                        ? run.status === "unknown"
+                          ? "Checking…"
+                          : "Running…"
+                        : !ready
+                          ? "Checking…"
+                          : "Start"
+                    }
+                    color="primary"
+                    busy={busy || active}
+                    disabled={!ready}
+                  />
+                </>
+              ) : (
+                <StatefulGlassButton
+                  type="submit"
+                  form={`${actionFormId}-${mode}`}
+                  state={busy || active ? "pending" : "ready"}
+                  label={busy || active ? "Processing…" : "Submit job link"}
+                  busy={busy || active}
+                  disabled={!ready || !link.trim()}
+                  color="primary"
+                />
+              )}
+              {active && (
+                <GlassButton
+                  color="danger"
+                  isDisabled={busy}
+                  onPress={() =>
+                    void search.mutate("/dashboard/api/mentor/stop/", {
+                      id: run.id,
+                    })
+                  }
+                >
+                  Stop on this site
+                </GlassButton>
+              )}
+            </>
+          }
           heading={
             <>
               <h2>Job actions</h2>
@@ -105,6 +163,7 @@ export default function DashboardPage() {
           >
             <Tab key="find" title="Find Jobs">
               <form
+                id={`${actionFormId}-find`}
                 className="ui-stack"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -115,33 +174,16 @@ export default function DashboardPage() {
                 }}
               >
                 <p>Choose how many jobs you want Prof to find.</p>
-                <div className="ui-inline">
-                  <NumberStepper
-                    value={count}
-                    onChange={setCount}
-                    disabled={unavailable}
-                  />
-                  <StatefulGlassButton
-                    type="submit"
-                    state={busy || active ? "pending" : "ready"}
-                    label={
-                      busy || active
-                        ? run.status === "unknown"
-                          ? "Checking…"
-                          : "Running…"
-                        : !ready
-                          ? "Checking…"
-                          : "Start"
-                    }
-                    color="primary"
-                    busy={busy || active}
-                    disabled={!ready}
-                  />
-                </div>
+                <NumberStepper
+                  value={count}
+                  onChange={setCount}
+                  disabled={unavailable}
+                />
               </form>
             </Tab>
             <Tab key="take" title="Take a Job">
               <form
+                id={`${actionFormId}-take`}
                 className="ui-stack"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -164,33 +206,12 @@ export default function DashboardPage() {
                   disabled={unavailable}
                   onChange={(e) => setLink(e.target.value)}
                 />
-                <StatefulGlassButton
-                  type="submit"
-                  state={busy || active ? "pending" : "ready"}
-                  label={busy || active ? "Processing…" : "Submit job link"}
-                  busy={busy || active}
-                  disabled={!ready || !link.trim()}
-                  color="primary"
-                />
               </form>
             </Tab>
           </GlassTabs>
-          {active && (
-            <GlassButton
-              color="danger"
-              isDisabled={busy}
-              onPress={() =>
-                void search.mutate("/dashboard/api/mentor/stop/", {
-                  id: run.id,
-                })
-              }
-            >
-              Stop on this site
-            </GlassButton>
-          )}
-        </GlassCard>
+        </GridCard>
         <BalanceCard />
-      </div>
+      </CardGrid>
       <Dialog
         isOpen={settings}
         onClose={() => setSettings(false)}

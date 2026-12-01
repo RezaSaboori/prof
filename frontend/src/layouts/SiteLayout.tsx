@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { HeroUIProvider } from "@heroui/react";
 import { bootstrap } from "@/lib/bootstrap";
@@ -10,12 +10,19 @@ import { useToast } from "@/components/ui/motion/useToast";
 import { useNavigationFade } from "@/components/ui/motion/useNavigationFade";
 import { Dialog } from "@/components/ui/Dialog";
 import { GlassButton } from "@/components/ui/GlassButton";
+import { GlassLink } from "@/components/ui/GlassLink";
 import "./layout.css";
 
-export function Brand() {
+const DashboardWorkspace = lazy(
+  () => import("@/features/dashboard/DashboardWorkspace"),
+);
+const profLogo = new URL(`${import.meta.env.BASE_URL}prof.svg`, import.meta.url)
+  .href;
+
+export function Brand({ textOnly = false }: { textOnly?: boolean }) {
   return (
     <Link to="/" className="prof-brand">
-      <img src="/static/img/prof.svg" alt="" />
+      {!textOnly && <img src={profLogo} alt="" />}
       Prof
     </Link>
   );
@@ -31,29 +38,26 @@ export function SiteLayout() {
   );
 }
 function Layout() {
-  const { pathname, hash } = useLocation(),
+  const { pathname, hash, state } = useLocation(),
     dashboard = pathname.startsWith("/dashboard/");
-  const footer = useRef<HTMLElement>(null),
-    [docked, setDocked] = useState(false);
-  const fade = useNavigationFade(pathname, pathname !== "/");
+  const [dashboardTab, setDashboardTab] = useState("home");
   useEffect(() => {
-    if (!footer.current) return;
-    const measure = () =>
-      document.documentElement.style.setProperty(
-        "--footer-clearance",
-        `${footer.current?.offsetHeight ?? 0}px`,
+    if (state?.dashboardTab) setDashboardTab(state.dashboardTab);
+  }, [state]);
+  const fade = useNavigationFade(pathname, pathname !== "/");
+  const [onHero, setOnHero] = useState(false);
+  useEffect(() => {
+    const update = () =>
+      setOnHero(
+        document.documentElement.classList.contains("prof-header-on-hero"),
       );
-    measure();
-    const sizes = new ResizeObserver(measure);
-    sizes.observe(footer.current);
-    const observer = new IntersectionObserver(([entry]) =>
-      setDocked(entry.isIntersecting),
-    );
-    observer.observe(footer.current);
-    return () => {
-      observer.disconnect();
-      sizes.disconnect();
-    };
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    update();
+    return () => observer.disconnect();
   }, []);
   useEffect(() => {
     if (hash)
@@ -73,59 +77,77 @@ function Layout() {
   }, [pathname, hash]);
   return (
     <div className={`prof-app${dashboard ? " prof-app--dashboard" : ""}`}>
-      <a className="skip-link" href="#main">
-        Skip to content
-      </a>
       {dashboard ? (
-        <aside
-          className={`prof-sidebar${docked ? " prof-sidebar--docked" : ""}`}
-        >
+        <aside className="prof-sidebar">
           <div className="prof-sidebar__surface glass-transparent container container_compact_5xl">
-            <Brand />
+            <h2 className="prof-sidebar__title">Navigation</h2>
             <NavigationIsland
               compact
+              activeKey={dashboardTab}
+              onSelect={setDashboardTab}
               label="Dashboard navigation"
               items={[
-                { to: "/dashboard/", label: "Home", icon: "home", end: true },
-                { to: "/dashboard/infos/", label: "Info’s", icon: "user" },
-                { to: "/dashboard/jobs/", label: "Jobs", icon: "jobs" },
+                { to: "home", label: "Home", icon: "home", end: true },
+                { to: "infos", label: "Info’s", icon: "user" },
+                { to: "jobs", label: "Jobs", icon: "jobs" },
               ]}
             />
+            <a
+              className="prof-signout glass-transparent"
+              href={bootstrap.urls.logout}
+              aria-label="Sign out"
+            >
+              <Icon name="logout" />
+              <span>Sign out</span>
+            </a>
           </div>
-          <a
-            className="prof-signout glass-transparent"
-            href={bootstrap.urls.logout}
-            aria-label="Sign out"
-          >
-            <Icon name="logout" />
-            <span>Sign out</span>
-          </a>
         </aside>
       ) : (
-        <header className="prof-header glass-transparent glass-navigation">
-          <Brand />
+        <header className="prof-header glass-transparent">
+          <Brand textOnly />
+          <GlassLink
+            href="/"
+            aria-label="Prof home"
+            transparent
+            inverse={onHero}
+            className="ui-glass-button--icon prof-header__mobile-brand"
+          >
+            <img src={profLogo} alt="" />
+          </GlassLink>
           <div className="prof-header__links">
             <a href="/#problem">Why Prof</a>
             <a href="/#solution">How it works</a>
             <a href="/#pricing">Pricing</a>
           </div>
-          <a
-            className="ui-glass-button blue-glass"
+          <GlassLink
+            transparent
+            inverse
+            className="prof-header__action"
             href={
               bootstrap.authenticated ? "/dashboard/" : bootstrap.urls.login
             }
           >
-            {bootstrap.authenticated ? "Dashboard" : "Get started"}
-          </a>
+            {bootstrap.authenticated ? "Dashboard" : "Sign in"}
+          </GlassLink>
         </header>
       )}
       <main id="main" ref={fade} className="prof-main" tabIndex={-1}>
-        <Outlet />
+        {dashboard && bootstrap.authenticated && pathname === "/dashboard/" ? (
+          <Suspense
+            fallback={<div className="page-content">Opening dashboard�</div>}
+          >
+            <DashboardWorkspace activeTab={dashboardTab} />
+          </Suspense>
+        ) : (
+          <Outlet />
+        )}
       </main>
-      <footer ref={footer} className="prof-footer page-container">
+      <footer className="prof-footer page-container">
         <Surface as="div" variant="container_standard_6xl">
           <Brand />
-          <p>Career Intelligence. Delivered Autonomously.</p>
+          <p className="prof-footer__tagline">
+            Career Intelligence. Delivered Autonomously.
+          </p>
           <p>
             Prof is not a job board. It is not a resume builder. It is an
             autonomous agent that works while you don’t.

@@ -26,7 +26,7 @@ export type GlassButtonProps = Pick<
   | "aria-pressed"
   | "aria-haspopup"
 > & {
-  color?: ButtonProps["color"] | "pending" | "success";
+  color?: ButtonProps["color"] | GlassButtonTone;
   density?: "standard" | "compact" | "micro";
   inset?: boolean;
   emphasis?: "primary";

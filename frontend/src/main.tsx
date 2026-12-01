@@ -14,9 +14,6 @@ import "./styles/theme.css";
 import "./styles/motion.css";
 import "./styles/components.css";
 const Landing = lazy(() => import("./features/landing/LandingPage"));
-const Dashboard = lazy(() => import("./features/dashboard/DashboardPage"));
-const Profile = lazy(() => import("./features/profile/ProfilePage"));
-const Jobs = lazy(() => import("./features/jobs/JobsPage"));
 const Showcase = lazy(() => import("./features/Showcase"));
 const protectedPage = (page: React.ReactNode) =>
   bootstrap.authenticated ? page : <Navigate to="/auth/login/" replace />;
@@ -28,9 +25,27 @@ const router = createBrowserRouter([
       { path: "/", element: <Landing /> },
       { path: "/pin/", element: <AuthPage pin /> },
       { path: "/auth/login/", element: <AuthPage /> },
-      { path: "/dashboard/", element: protectedPage(<Dashboard />) },
-      { path: "/dashboard/infos/", element: protectedPage(<Profile />) },
-      { path: "/dashboard/jobs/", element: protectedPage(<Jobs />) },
+      { path: "/dashboard/", element: protectedPage(null) },
+      {
+        path: "/dashboard/infos/",
+        element: protectedPage(
+          <Navigate
+            to="/dashboard/"
+            state={{ dashboardTab: "infos" }}
+            replace
+          />,
+        ),
+      },
+      {
+        path: "/dashboard/jobs/",
+        element: protectedPage(
+          <Navigate
+            to="/dashboard/"
+            state={{ dashboardTab: "jobs" }}
+            replace
+          />,
+        ),
+      },
       ...(bootstrap.showcase
         ? [{ path: "/__components/", element: <Showcase /> }]
         : []),

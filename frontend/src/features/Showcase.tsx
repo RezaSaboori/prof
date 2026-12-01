@@ -53,6 +53,10 @@ export default function Showcase() {
           >
             Toast
           </GlassButton>
+          <GlassButton color="black">Black glass</GlassButton>
+          <GlassButton color="blackTransparent">
+            Transparent black glass
+          </GlassButton>
           <StatefulGlassButton
             state={phase}
             color={phase === "saved" ? "success" : "primary"}

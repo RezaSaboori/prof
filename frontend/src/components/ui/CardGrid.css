@@ -1,0 +1,49 @@
+.ui-card-grid {
+  --card-grid-max-columns: var(--card-grid-desktop-columns);
+  --card-grid-columns: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--card-grid-columns), minmax(0, 1fr));
+  grid-auto-rows: var(--card-grid-row-height, var(--card-grid-cell-size, auto));
+  gap: var(--spacing-lg);
+  align-items: stretch;
+}
+
+.ui-grid-card {
+  grid-column: span min(var(--card-size), var(--card-grid-columns));
+  min-block-size: 0;
+  block-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.ui-grid-card > .container__header {
+  align-items: flex-start;
+  flex: none;
+}
+
+/* glass-layout-clip: Only the body scrolls; its padded viewport leaves room for control focus and glass paint. */
+.ui-grid-card > .container__body {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  gap: var(--spacing-md);
+}
+
+.ui-grid-card > .container__footer {
+  flex: none;
+  margin-block-start: auto;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 960px) {
+  .ui-card-grid {
+    --card-grid-max-columns: var(--card-grid-mobile-columns);
+  }
+  .ui-grid-card {
+    grid-column: span min(var(--card-mobile-size), var(--card-grid-columns));
+  }
+  .ui-card-grid .ui-grid-card > .container__footer > * {
+    flex: 1 1 max-content;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+}

@@ -3,8 +3,9 @@ import json
 import os
 import sys
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'venv' / 'Lib' / 'site-packages'))
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / 'backend'))
+sys.path.insert(0, str(REPO_ROOT / 'venv' / 'Lib' / 'site-packages'))
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'prof.settings')
 import django
 django.setup()

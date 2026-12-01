@@ -1,4 +1,6 @@
 export const glassButtonSurfaces = {
+  black: "black_glass",
+  blackTransparent: "transparent_black_glass",
   primary: "blue-glass",
   danger: "red-glass",
   pending: "indigo-glass",

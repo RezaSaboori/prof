@@ -12,7 +12,7 @@ export default defineConfig({
     command: "python -X utf8 tests/fixture_server.py",
     url: "http://127.0.0.1:18763/pin/",
     reuseExistingServer: !process.env.CI,
-    env: { PROF_REACT_FRONTEND: "1", VITE_DEV_SERVER_URL: "", PYTHONUTF8: "1" },
+    env: { VITE_DEV_SERVER_URL: "", PYTHONUTF8: "1" },
     timeout: 120000,
   },
 });

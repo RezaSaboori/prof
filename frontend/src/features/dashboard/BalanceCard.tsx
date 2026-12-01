@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useResource } from "@/lib/useResource";
 import { errorMessage, post } from "@/lib/api";
-import { GlassCard } from "@/components/ui/GlassCard";
+import { GridCard } from "@/components/ui/GridCard";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field } from "@/components/ui/Field";
@@ -27,10 +27,11 @@ export function BalanceCard() {
   }, [reload]);
   return (
     <>
-      <GlassCard
-        variant="container_compact_4xl"
+      <GridCard
+        size={1}
+        mobileSize={2}
         material="green-glass"
-        className="dashboard-card balance-card"
+        className="dashboard-balance"
         heading={<h2>Your balance</h2>}
         footer={
           <GlassButton onPress={() => setOpen(true)}>Add funds</GlassButton>
@@ -50,7 +51,7 @@ export function BalanceCard() {
         {error && (
           <GlassButton onPress={() => void reload()}>Retry</GlassButton>
         )}
-      </GlassCard>
+      </GridCard>
       <Dialog
         isOpen={open}
         onClose={() => {

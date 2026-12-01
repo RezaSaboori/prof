@@ -1,24 +1,46 @@
 .prof-app {
+  --navigation-island-height: calc(
+    var(--control-height) + 2 * var(--spacing-xs)
+  );
   position: relative;
+  display: flex;
+  flex-direction: column;
   min-block-size: 100svh;
 }
 .prof-main {
+  flex: 1 0 auto;
   min-inline-size: 0;
   min-block-size: 50svh;
 }
-.prof-header {
+.prof-header.glass-transparent {
   position: fixed;
   z-index: 100;
   inset-block-start: max(var(--spacing-md), env(safe-area-inset-top));
-  inset-inline: var(--page-gutter);
+  inset-inline: var(--page-gutter-left) var(--page-gutter-right);
+  max-inline-size: var(--page-max-width);
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: var(--spacing-lg);
   justify-content: space-between;
-  max-inline-size: 75rem;
   margin-inline: auto;
-  padding: var(--spacing-sm) var(--spacing-md);
+  padding: var(--spacing-sm);
   border-radius: var(--border-radius-pill);
+}
+.prof-header__mobile-brand {
+  display: none;
+}
+.prof-header > .prof-brand {
+  margin-inline-start: var(--spacing-md);
+  font-size: var(--font-size-lg);
+  line-height: var(--control-height);
+}
+.prof-header > .ui-glass-button {
+  flex-shrink: 0;
+}
+.prof-header {
+  color: var(--color-gray12);
+  transition: color var(--motion-duration-normal) var(--motion-easing-easeInOut);
 }
 .prof-header__links {
   display: flex;
@@ -29,7 +51,7 @@
   text-decoration: none;
 }
 .prof-header-on-hero .prof-header {
-  color: white;
+  color: var(--color-gray1);
 }
 .prof-brand {
   display: inline-flex;
@@ -49,10 +71,34 @@
   filter: brightness(0) invert(1);
 }
 .prof-footer {
-  padding-block: var(--spacing-xl);
+  margin-block-start: auto;
+  padding-block: var(--page-gutter);
 }
 .prof-footer > .container {
-  color: var(--color-gray11);
+  max-inline-size: var(--page-max-width);
+  margin-inline: auto;
+  color: var(--color-gray12);
+  align-items: center;
+  text-align: center;
+}
+.prof-footer .prof-brand {
+  font-size: var(--font-size-4xl);
+}
+.prof-footer p,
+.prof-footer small {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-relaxed);
+}
+/* Optical spacing: keep the tagline close to the wordmark within the standard 6xl shell. */
+.prof-footer .prof-footer__tagline {
+  font-size: var(--font-size-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-block-start: calc(-1 * var(--spacing-md));
+}
+.prof-footer small {
+  letter-spacing: 0.08em;
 }
 .prof-app:not(.prof-app--dashboard) > .prof-main > .prof-auth {
   padding-block-start: var(--spacing-5xl);
@@ -61,15 +107,16 @@
   --sidebar-width: 20rem;
   --sidebar-offset: calc(var(--sidebar-width) + 2 * var(--spacing-md));
 }
-.prof-app--dashboard > .prof-main {
-  min-block-size: 100svh;
-}
 .prof-brand img {
   filter: brightness(0);
 }
 .prof-app--dashboard > :is(.prof-main, .prof-footer) {
   margin-inline-start: var(--sidebar-offset);
   inline-size: calc(100% - var(--sidebar-offset));
+}
+/* Let the footer center within the available area beside the fixed sidebar. */
+.prof-app--dashboard > .prof-footer {
+  max-inline-size: none;
 }
 .prof-sidebar {
   position: fixed;
@@ -84,12 +131,16 @@
 .prof-sidebar__surface {
   flex: 1;
   min-block-size: 0;
-  gap: var(--spacing-xl);
+  gap: var(--spacing-md);
 }
-.prof-sidebar--docked {
-  position: absolute;
-  inset-block-start: auto;
-  inset-block-end: var(--footer-clearance, 20rem);
+.prof-sidebar__title {
+  margin: 0;
+  padding: var(--spacing-md);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+.prof-sidebar__surface > .prof-signout {
+  margin-block-start: auto;
 }
 .prof-navigation {
   position: relative;
@@ -132,33 +183,45 @@
   text-decoration: none;
   border-radius: var(--border-radius-pill);
 }
-.prof-sidebar > .prof-signout::before {
+.prof-sidebar .prof-signout::before {
   content: none;
-}
-.skip-link {
-  position: fixed;
-  inset-block-start: var(--spacing-sm);
-  inset-inline-start: var(--spacing-sm);
-  translate: 0 -200%;
-  z-index: 1000011;
-  background: var(--color-gray1);
-  padding: var(--spacing-sm);
-}
-.skip-link:focus {
-  translate: none;
 }
 /* glass-layout-clip: Clip only the expanding navigation label; its link retains focus and paint clearance. */
 @media (max-width: 960px) {
   .prof-header {
     gap: var(--spacing-sm);
-    inset-block-start: auto;
-    inset-block-end: max(var(--spacing-sm), env(safe-area-inset-bottom));
   }
-  .prof-app:not(.prof-app--dashboard) {
-    padding-block-end: calc(
-      var(--control-touch-target) + 3 * var(--spacing-md) +
-        env(safe-area-inset-bottom)
-    );
+  .prof-header.glass-transparent {
+    inset-block-start: auto;
+    inset-block-end: max(var(--spacing-md), env(safe-area-inset-bottom));
+    gap: var(--spacing-sm);
+    justify-content: center;
+    padding: 0;
+    pointer-events: none;
+  }
+  .prof-header.glass-transparent::before {
+    content: none;
+  }
+  .prof-header > .prof-brand {
+    display: none;
+  }
+  .prof-header__mobile-brand.ui-glass-button {
+    display: inline-flex;
+  }
+  .prof-header__mobile-brand,
+  .prof-header__action {
+    --glass-button-size: var(--navigation-island-height);
+    min-block-size: var(--navigation-island-height);
+    pointer-events: auto;
+  }
+  .prof-header__mobile-brand img {
+    inline-size: var(--button-icon-size);
+    block-size: var(--button-icon-size);
+    object-fit: contain;
+    filter: brightness(0);
+  }
+  .prof-header-on-hero .prof-header__mobile-brand img {
+    filter: brightness(0) invert(1);
   }
   .prof-header__links {
     display: none;
@@ -167,14 +230,15 @@
     margin-inline-start: 0;
     inline-size: 100%;
   }
-  .prof-app--dashboard {
+  /* Optical spacing exception: keep dock clearance inside the footer island, so its
+     outside bottom gutter equals its side gutters without covering footer text. */
+  .prof-footer > .container {
     padding-block-end: calc(
-      var(--control-touch-target) + 4 * var(--spacing-md) +
-        env(safe-area-inset-bottom)
+      var(--container-padding) + var(--navigation-island-height) +
+        var(--spacing-md)
     );
   }
-  .prof-sidebar,
-  .prof-sidebar--docked {
+  .prof-sidebar {
     position: fixed;
     inset-inline: var(--spacing-sm);
     inset-block-start: auto;
@@ -193,14 +257,15 @@
   .prof-sidebar .prof-sidebar__surface::before {
     content: none;
   }
-  .prof-sidebar__surface > .prof-brand {
+  .prof-sidebar__title {
     display: none;
   }
   .prof-sidebar .prof-navigation {
+    min-block-size: var(--navigation-island-height);
     flex-direction: row;
     inline-size: max-content;
     max-inline-size: calc(
-      100% - var(--control-touch-target) - 2 * var(--spacing-sm)
+      100% - var(--navigation-island-height) - 2 * var(--spacing-sm)
     );
     flex: none;
     gap: var(--spacing-xs);
@@ -208,6 +273,10 @@
   }
   .prof-sidebar .prof-navigation::before {
     content: "";
+  }
+  /* The label and selection paint share one clock and one settled destination. */
+  .prof-navigation.glass-navigation__indicator::after {
+    transition-timing-function: var(--motion-easing-settle);
   }
   .prof-navigation__item {
     gap: 0;
@@ -230,14 +299,20 @@
     margin-inline-start: var(--spacing-sm);
     opacity: 1;
   }
+  .prof-sidebar__surface > .prof-signout {
+    margin-block-start: 0;
+  }
   .prof-signout {
     pointer-events: auto;
     padding: var(--spacing-sm);
-    min-inline-size: var(--control-touch-target);
-    min-block-size: var(--control-touch-target);
+    box-sizing: border-box;
+    inline-size: var(--navigation-island-height);
+    block-size: var(--navigation-island-height);
+    min-inline-size: var(--navigation-island-height);
+    min-block-size: var(--navigation-island-height);
     justify-content: center;
   }
-  .prof-sidebar > .prof-signout::before {
+  .prof-sidebar .prof-signout::before {
     content: "";
   }
   .prof-signout span {
@@ -245,7 +320,23 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .prof-header,
   .prof-navigation__label {
     transition: none;
   }
+}
+
+@media (min-width: 961px) {
+  .prof-sidebar .prof-navigation__item {
+    justify-content: flex-start;
+    padding-inline: var(--spacing-md);
+  }
+}
+.prof-footer .prof-brand img {
+  block-size: 1.25em;
+}
+
+/* The black material becomes light glass in dark mode, so its logo becomes dark too. */
+.dark.prof-header-on-hero .prof-header__mobile-brand img {
+  filter: brightness(0);
 }

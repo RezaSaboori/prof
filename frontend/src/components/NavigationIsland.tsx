@@ -12,16 +12,26 @@ export function NavigationIsland({
   items,
   label,
   compact = false,
+  activeKey,
+  onSelect,
 }: {
   items: NavigationItem[];
   label: string;
   compact?: boolean;
+  activeKey?: string;
+  onSelect?: (key: string) => void;
 }) {
   const rail = useRef<HTMLElement>(null);
   useLayoutEffect(
     () =>
       rail.current
-        ? observeGlassTabIndicator(rail.current, '[aria-current="page"]')
+        ? observeGlassTabIndicator(
+            rail.current,
+            '[aria-current="page"]',
+            undefined,
+            undefined,
+            true,
+          )
         : undefined,
     [],
   );
@@ -31,18 +41,32 @@ export function NavigationIsland({
       aria-label={label}
       className={`prof-navigation glass-transparent glass-navigation glass-tab-rail glass-navigation__indicator${compact ? " prof-navigation--compact" : ""}`}
     >
-      {items.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={item.end}
-          className="glass-tab-rail__button glass-navigation__item prof-navigation__item"
-          aria-label={item.label}
-        >
-          <Icon name={item.icon} />
-          <MeasuredLabel label={item.label} />
-        </NavLink>
-      ))}
+      {items.map((item) =>
+        onSelect ? (
+          <button
+            key={item.to}
+            type="button"
+            aria-current={activeKey === item.to ? "page" : undefined}
+            className="glass-tab-rail__button glass-navigation__item prof-navigation__item"
+            aria-label={item.label}
+            onClick={() => onSelect(item.to)}
+          >
+            <Icon name={item.icon} />
+            <MeasuredLabel label={item.label} />
+          </button>
+        ) : (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            className="glass-tab-rail__button glass-navigation__item prof-navigation__item"
+            aria-label={item.label}
+          >
+            <Icon name={item.icon} />
+            <MeasuredLabel label={item.label} />
+          </NavLink>
+        ),
+      )}
     </nav>
   );
 }

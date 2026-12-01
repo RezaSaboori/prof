@@ -19,12 +19,12 @@ export function startHero(root) {
    DESIGN CONFIG — the single source of truth shared by the DOM stage
    (hero-content.js) and the WebGL engine (hero-scene.js). Picks the desktop
    or mobile design-canvas numbers based on the same breakpoint the rest of
-   the app uses (max-width: 980px, see static/css/dashboard-base.css).
+   the app uses (max-width: 960px, see src/layouts/layout.css).
    Must load BEFORE hero-content.js and hero-scene.js.
    --------------------------------------------------------------------------- */
 "use strict";
 (function () {
-  var mq = window.matchMedia('(max-width: 980px)');
+  var mq = window.matchMedia('(max-width: 960px)');
 
   function buildDesign(isMobile) {
     return isMobile

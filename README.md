@@ -1,78 +1,87 @@
-## Installation
+# Prof
 
-### Prerequisites
+Django backend with a React + TypeScript frontend built using Vite.
 
-- Python 3.10 or higher
-- pip (Python package manager)
+## Repository layout
 
-### Setup Instructions
+```text
+backend/
+  apps/              Django applications and APIs
+  prof/              Django settings, URLs, ASGI, and WSGI
+  manage.py
+  requirements.txt
+  .env.example
+frontend/
+  src/               React application and shared design system
+  tests/             Unit and isolated browser tests
+  prototypes/        Retained original standalone hero prototype
+  package.json
+migration/           Supplied design references
+```
 
-1. **Clone or navigate to the project directory**
+Local backend data and configuration live in `backend/.env`, `backend/db.sqlite3`, and `backend/media/`. Collected assets go into `backend/staticfiles/`. These files remain ignored by Git. The existing `venv/` stays at the repository root because virtual environments should be recreated rather than relocated.
 
+## Setup
 
-2. **Create virtual environment**
-   ```bash
-   python -m venv venv
-   ```
+Use Python 3.10+ and Node 22.12+. From the repository root in PowerShell:
 
-3. **Activate virtual environment**
-   - Windows (PowerShell):
-     ```powershell
-     venv\Scripts\Activate.ps1
-     ```
-   - Windows (CMD):
-     ```cmd
-     venv\Scripts\activate
-     ```
+```powershell
+python -m venv venv
+./venv/Scripts/Activate.ps1
+pip install -r backend/requirements.txt
+```
 
-4. **Install dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
+For a new checkout, copy `backend/.env.example` to `backend/.env` and configure the required integration credentials. Retain your existing `.env` when upgrading. For a new database, run `python backend/manage.py migrate`.
 
-5. **Run migrations**
-   ```bash
-   python manage.py migrate
-   ```
+## Development
 
-6. **Run development server**
-   ```bash
-   python manage.py runserver
-   ```
+In one terminal, from the repository root:
 
-## Configuration
+```powershell
+./venv/Scripts/Activate.ps1
+cd backend
+$env:VITE_DEV_SERVER_URL='http://127.0.0.1:5183'
+python manage.py runserver
+```
 
-The project is configured for development by default. Key settings:
+In a second terminal, from the repository root:
 
-- Debug mode enabled
-- Local SQLite database
-- Static files in `static/` directory
-- Media files in `media/` directory
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
 
-## Apps
+Open [Prof through Django](http://127.0.0.1:8000/). Vite on port 5183 provides development assets and hot reload; Django supplies routes, sessions, CSRF, and bootstrap data.
 
-- **core**: Core application with base functionality
+## Production assets
+
+With the Python environment activated, from the repository root:
+
+```powershell
+cd frontend
+npm ci
+npm run build
+cd ../backend
+python manage.py collectstatic --noinput
+```
+
+Leave `VITE_DEV_SERVER_URL` unset outside development. Django reads the sibling `frontend/dist/.vite/manifest.json`, and WhiteNoise serves built assets under `/static/frontend/`. Run the WSGI or ASGI service with `backend/` as its working directory, using `prof.wsgi:application` or `prof.asgi:application`.
+
+See [frontend setup and verification](frontend/README.md) for checks, and architecture.
 
 ## Maintenance
 
-### Company logo cache cleanup
+From `backend/`, with the Python environment activated:
 
-The dashboard stores resolved company logos in the `CompanyLogo` table as a
-persistent, frequency-aware cache (Layer 2; Layer 1 is the Django cache).
-To keep the store fast, evict rows that are **both** old (not requested
-within the last 60 days) **and** rarely used (fewer than 5 hits) — frequently
-used logos are always kept:
-
-```bash
+```powershell
 python manage.py cleanup_company_logos
 ```
 
-Run it on a schedule (e.g. daily at 03:00) via cron or a Render Cron Job:
-
-```cron
-0 3 * * * cd /path/to/project && /path/to/venv/bin/python manage.py cleanup_company_logos
-```
+This command evicts company logos unused for 60 days with fewer than five hits. Frequently used logos are retained. Scheduled commands must use `backend/` as their working directory.
 
 ## License
 
-MIT License
+MIT
+
+React is the sole application UI. Entry HTML lives in `frontend/templates/`, public assets in `frontend/public/`, and imported assets in `frontend/src/assets/`. Django renders the entry shell for session/CSRF bootstrap; no application page templates or legacy scripts/styles are loaded.

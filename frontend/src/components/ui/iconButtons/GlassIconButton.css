@@ -1,5 +1,8 @@
 .ui-glass-icon-button {
-  --glass-icon-button-diameter: var(--glass-icon-button-size);
+  --glass-icon-button-diameter: max(
+    var(--glass-icon-button-size),
+    var(--control-touch-target)
+  );
   --glass-icon-button-surface-size: var(--glass-icon-button-diameter);
   --glass-icon-button-glyph-reference-size: var(
     --glass-icon-button-surface-size

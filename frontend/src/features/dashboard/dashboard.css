@@ -1,29 +1,13 @@
-.dashboard-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: var(--spacing-lg);
-  align-items: stretch;
-}
-.dashboard-card {
-  min-block-size: 240px;
-}
-.dashboard-card > .container__body {
-  flex: 1;
-  gap: var(--spacing-md);
-}
-.dashboard-card > .container__footer {
-  margin-block-start: auto;
-}
-.dashboard-actions > .container__header {
+.dashboard-action > .container__header {
   justify-content: space-between;
 }
-.dashboard-actions .ui-glass-tabs {
+.dashboard-action .ui-glass-tabs {
   max-inline-size: 100%;
 }
-.dashboard-actions .ui-glass-tabs__tab {
+.dashboard-action .ui-glass-tabs__tab {
   padding-inline: var(--spacing-sm);
 }
-.dashboard-actions .ui-stepper {
+.dashboard-action .ui-stepper {
   flex: 1;
 }
 .balance-value {
@@ -31,46 +15,45 @@
   font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
 }
-.balance-card > .container__body {
+.dashboard-balance > .container__body {
   justify-content: center;
 }
 .dashboard-greeting {
   font-size: var(--font-size-2xl);
   margin: 0;
 }
-.balance-card {
+.dashboard-balance {
   color: white;
+  container: dashboard-balance / inline-size;
 }
-.balance-card h2 {
+.dashboard-balance h2 {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   font-size: var(--font-size-base);
 }
-.balance-card .balance-value {
-  font-size: var(--font-size-4xl);
+.dashboard-balance .balance-value {
+  font-size: clamp(var(--font-size-xs), 23cqi, var(--font-size-4xl));
+  white-space: nowrap;
+}
+/* A single-column card can have a very narrow content box beside the sidebar.
+   Keep its labels readable without changing the shared shell's inset. */
+@container dashboard-balance (max-width: 120px) {
+  .dashboard-balance h2 {
+    font-size: var(--font-size-xs);
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  .dashboard-balance > .container__footer > .ui-glass-button {
+    --glass-button-padding-inline: var(--spacing-xs);
+    font-size: var(--font-size-xs);
+  }
 }
 .balance-decoration {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: url("/static/img/dot%20pattern.svg");
+  background-image: url("../../assets/dot-pattern.svg");
   background-size: cover;
   opacity: 0.2;
   border-radius: var(--container-radius);
-}
-@media (max-width: 1200px) and (min-width: 961px) {
-  .dashboard-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .dashboard-card {
-    min-block-size: auto;
-  }
-}
-@media (max-width: 960px) {
-  .dashboard-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .dashboard-card {
-    min-block-size: auto;
-  }
 }

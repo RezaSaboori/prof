@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { bootstrap } from "@/lib/bootstrap";
 import { useHero } from "./useHero";
+import { GlassLink } from "@/components/ui/GlassLink";
 import "./landing.css";
 import "./hero.css";
 export default function LandingPage() {
@@ -579,7 +580,7 @@ export default function LandingPage() {
               <span>Whether Prof Finds It First.</span>
             </h2>
 
-            <a href={cta} className="ui-glass-button blue-glass landing-cta">
+            <GlassLink href={cta} color="primary" className="landing-cta">
               <span>Upload Your Resume - It's Free to Start</span>
               <svg
                 width="20"
@@ -596,7 +597,7 @@ export default function LandingPage() {
                   strokeLinejoin="round"
                 />
               </svg>
-            </a>
+            </GlassLink>
           </section>
         </div>
       </div>

@@ -2,8 +2,8 @@
    HERO GLASS — WebGL glass-shape hero (desktop + mobile), ported from the
    prof-hero manuscript. Scoped inside #hero .hero-glass-stage.
    Both variants share one #stage; #stage's own --dw/--dh/--ct-fs/--cta-fs
-   switch at the app-wide breakpoint (max-width: 980px, same as
-   static/css/dashboard-base.css). Only .headline/.para/.curved need two
+   switch at the app-wide breakpoint (max-width: 960px, same as
+   src/layouts/layout.css). Only .headline/.para/.curved need two
    markups (their internal DOM differs, not just their position), toggled
    with the same breakpoint.
    ============================================================================ */
@@ -206,7 +206,7 @@
 }
 
 /* ============================================================================
-   DESKTOP VARIANT (default, > 980px) — geometry from the 1980x1060 reference
+   DESKTOP VARIANT (default, > 960px) — geometry from the 1980x1060 reference
    ============================================================================ */
 .headline--mobile,
 .para--mobile,
@@ -266,9 +266,9 @@
 }
 
 /* ============================================================================
-   MOBILE VARIANT (<= 980px) — geometry from the 1060x1980 portrait reference
+   MOBILE VARIANT (<= 960px) — geometry from the 1060x1980 portrait reference
    ============================================================================ */
-@media (max-width: 980px) {
+@media (max-width: 960px) {
   #stage {
     --dw: 1060px;
     --dh: 1980px;

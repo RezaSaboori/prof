@@ -12,17 +12,22 @@ export function useHero(ref: RefObject<HTMLElement>) {
     window.addEventListener("prof:hero-restart", restart);
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     motion.addEventListener("change", restart);
-    const headerObserver = new IntersectionObserver(([entry]) =>
+    const hero = root.querySelector("#hero");
+    const updateHeader = () => {
+      const threshold =
+        window.innerWidth <= 960 ? window.innerHeight * 0.5 : 80;
       document.documentElement.classList.toggle(
         "prof-header-on-hero",
-        entry.isIntersecting,
-      ),
-    );
-    const hero = root.querySelector("#hero");
-    if (hero) headerObserver.observe(hero);
+        Boolean(hero && hero.getBoundingClientRect().bottom > threshold),
+      );
+    };
+    window.addEventListener("scroll", updateHeader, { passive: true });
+    window.addEventListener("resize", updateHeader);
+    updateHeader();
     return () => {
       dispose();
-      headerObserver.disconnect();
+      window.removeEventListener("scroll", updateHeader);
+      window.removeEventListener("resize", updateHeader);
       document.documentElement.classList.remove("prof-header-on-hero");
       window.removeEventListener("prof:hero-restart", restart);
       motion.removeEventListener("change", restart);
