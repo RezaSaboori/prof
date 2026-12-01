@@ -12,6 +12,7 @@ from .views_webhook import (
 app_name = 'dashboard'
 
 urlpatterns = [
+    path('api/jobs/', views.api_jobs, name='api_jobs'),
     path('api/mentor/start/', start_mentor, name='mentor_start'),
     path('api/jobs/custom/start/', start_custom, name='custom_start'),
     path('api/mentor/status/', mentor_status, name='mentor_status'),

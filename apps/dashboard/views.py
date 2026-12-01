@@ -60,6 +60,10 @@ def _supabase_headers():
 
 @login_required
 def index(request):
+    from django.conf import settings
+    if settings.PROF_REACT_FRONTEND:
+        from apps.core.frontend import frontend_response
+        return frontend_response(request, page='dashboard')
     user = request.user
     display_name = user.first_name or user.username
     return render(request, 'dashboard/index.html', {
@@ -70,6 +74,10 @@ def index(request):
 
 @login_required
 def infos(request):
+    from django.conf import settings
+    if settings.PROF_REACT_FRONTEND:
+        from apps.core.frontend import frontend_response
+        return frontend_response(request, page='infos')
     return render(request, 'dashboard/infos.html', {
         'display_name': request.user.first_name or request.user.username,
         'active_tab': 'infos',
@@ -366,111 +374,11 @@ def api_user_info_save(request):
 @ensure_csrf_cookie
 def jobs(request):
     """Fetch user's processed jobs from Supabase."""
-    SELECT_COLS = (
-        'id', 'created_at', 'link', 'title', 'company', 'location',
-        'qualifications', 'score', 'salary', 'cover_letter', 'resume',
-        'paid', 'score_rationale', 'company_research',
-        'applicants_number', 'date_posted', 'availability',
-    )
-    user_id = request.user.id
-    email = request.user.email
-    jobs_data = []
-    
-    logger.info(f'Jobs view: Django user_id={user_id}, email={email}')
-    
-    try:
-        # First try with Django user ID
-        resp = _session.get(
-            f'{settings.SUPABASE_URL}/rest/v1/jobs_processed',
-            params={
-                'user_id': f'eq.{user_id}',
-                'select': ','.join(SELECT_COLS),
-                'order': 'created_at.desc',
-            },
-            headers=_supabase_headers(),
-            timeout=(10, 20),
-        )
-        
-        if resp.ok:
-            jobs_data = resp.json()
-            logger.info(f'Found {len(jobs_data)} jobs for user_id={user_id}')
-            
-            # If no jobs found with Django user ID, try looking up by user_info table
-            if not jobs_data:
-                logger.info(f'No jobs found with user_id={user_id}, trying email-based lookup')
-                
-                # Get the user_info row to find the associated user_id in jobs_processed
-                info_resp = _session.get(
-                    f'{settings.SUPABASE_URL}/rest/v1/user_info',
-                    params={'email': f'eq.{email}', 'select': 'id', 'limit': 1},
-                    headers=_supabase_headers(),
-                    timeout=(5, 10),
-                )
-                
-                if info_resp.ok and info_resp.json():
-                    user_info_id = info_resp.json()[0].get('id')
-                    logger.info(f'Found user_info id={user_info_id}, retrying jobs query')
-                    
-                    # Retry with user_info table ID
-                    retry_resp = _session.get(
-                        f'{settings.SUPABASE_URL}/rest/v1/jobs_processed',
-                        params={
-                            'user_id': f'eq.{user_info_id}',
-                            'select': ','.join(SELECT_COLS),
-                            'order': 'created_at.desc',
-                        },
-                        headers=_supabase_headers(),
-                        timeout=(10, 20),
-                    )
-                    
-                    if retry_resp.ok:
-                        jobs_data = retry_resp.json()
-                        logger.info(f'Found {len(jobs_data)} jobs with user_info id={user_info_id}')
-        else:
-            logger.error(f'Supabase jobs fetch error {resp.status_code}: {resp.text}')
-            
-    except requests.exceptions.Timeout:
-        logger.error('Supabase jobs GET timed out for user %s', user_id)
-    except requests.exceptions.ConnectionError as e:
-        logger.error('Supabase jobs GET connection error for user %s: %s', user_id, e)
-    except requests.RequestException as e:
-        logger.error('jobs GET failed for user %s: %s', user_id, e)
-
-    for job in jobs_data:
-        job['score_analysis'] = score_rationale_service.extract_analysis(
-            job.pop('score_rationale', None)
-        )
-
-        qualifications = job_qualification_service.parse_qualifications(
-            job.get('qualifications')
-        )
-        job['qualifications_title'] = qualifications['title']
-        job['qualifications_text'] = qualifications['text']
-
-        job['company_research_content'] = (
-            company_research_service.extract_company_research(
-                job.pop('company_research', None)
-            )
-        )
-
-        job['applicants_display'] = (
-            job_applicants_service.extract_latest_applicants(
-                job.pop('applicants_number', None)
-            )
-        )
-
-        date_posted = (
-            job_date_posted_service.extract_latest_date_posted(
-                job.pop('date_posted', None)
-            )
-        )
-        job['date_posted_display'] = date_posted['display']
-        job['date_posted_sort'] = date_posted['sort']
-
-        job['is_available'] = (
-            job.pop('availability', None) is True
-        )
-    
+    from apps.core.frontend import frontend_response
+    if settings.PROF_REACT_FRONTEND:
+        return frontend_response(request, page='jobs')
+    from .services.job_list import list_jobs
+    jobs_data = list_jobs(request.user, _session, _supabase_headers())
     return render(request, 'dashboard/jobs.html', {
         'display_name': request.user.first_name or request.user.username,
         'active_tab': 'jobs',
@@ -1358,3 +1266,15 @@ def api_job_decline(request):
     except requests.RequestException as exc:
         logger.error('job decline failed for user %s: %s', user_id, exc)
         return JsonResponse({'error': str(exc)}, status=502)
+
+@login_required
+@require_http_methods(['GET'])
+def api_jobs(request):
+    from .services.job_list import list_jobs
+    try:
+        jobs_data = list_jobs(request.user, _session, _supabase_headers(), strict=True)
+    except requests.RequestException:
+        return JsonResponse({'error': 'Your jobs could not be loaded. Please try again later.'}, status=502)
+    response = JsonResponse({'jobs': jobs_data})
+    response['Cache-Control'] = 'no-store'
+    return response

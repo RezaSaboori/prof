@@ -1,0 +1,76 @@
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--spacing-lg);
+  align-items: stretch;
+}
+.dashboard-card {
+  min-block-size: 240px;
+}
+.dashboard-card > .container__body {
+  flex: 1;
+  gap: var(--spacing-md);
+}
+.dashboard-card > .container__footer {
+  margin-block-start: auto;
+}
+.dashboard-actions > .container__header {
+  justify-content: space-between;
+}
+.dashboard-actions .ui-glass-tabs {
+  max-inline-size: 100%;
+}
+.dashboard-actions .ui-glass-tabs__tab {
+  padding-inline: var(--spacing-sm);
+}
+.dashboard-actions .ui-stepper {
+  flex: 1;
+}
+.balance-value {
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+.balance-card > .container__body {
+  justify-content: center;
+}
+.dashboard-greeting {
+  font-size: var(--font-size-2xl);
+  margin: 0;
+}
+.balance-card {
+  color: white;
+}
+.balance-card h2 {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: var(--font-size-base);
+}
+.balance-card .balance-value {
+  font-size: var(--font-size-4xl);
+}
+.balance-decoration {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("/static/img/dot%20pattern.svg");
+  background-size: cover;
+  opacity: 0.2;
+  border-radius: var(--container-radius);
+}
+@media (max-width: 1200px) and (min-width: 961px) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-card {
+    min-block-size: auto;
+  }
+}
+@media (max-width: 960px) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboard-card {
+    min-block-size: auto;
+  }
+}

@@ -1,0 +1,155 @@
+.ui-control-button,
+.ui-glass-button {
+  --glass-button-size: var(--control-height);
+  --glass-button-paint-height: var(--button-height-inset);
+  --glass-button-padding-block: var(--button-padding-block);
+  --glass-button-padding-inline: var(--button-padding-inline);
+  --glass-button-gap: var(--spacing-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--glass-button-gap);
+  padding: var(--glass-button-padding-block) var(--glass-button-padding-inline);
+  box-sizing: border-box;
+  block-size: auto;
+  min-block-size: var(--glass-button-size);
+  min-inline-size: min(100%, var(--glass-button-size));
+  max-inline-size: 100%;
+  font-family: var(--font-family-control);
+  font-size: var(--font-size-control);
+  font-weight: var(--font-weight-control-label);
+  line-height: var(--line-height-normal);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.ui-glass-button {
+  border-radius: var(--border-radius-pill);
+  color: var(--color-gray12);
+  text-decoration: none;
+  transition:
+    scale var(--motion-duration-normal) var(--motion-easing-settle),
+    box-shadow var(--motion-duration-slow) var(--motion-easing-settle),
+    color var(--motion-duration-fast) ease-out,
+    opacity var(--motion-duration-fast) ease-out;
+}
+
+:is(.ui-control-button, .ui-glass-button)[data-control-emphasis="primary"] {
+  font-weight: var(--font-weight-control-emphasis);
+}
+
+:is(.ui-control-button, .ui-glass-button)[data-control-size="compact"] {
+  --glass-button-size: var(--control-height-compact);
+  --glass-button-paint-height: var(--button-height-compact);
+  --glass-button-padding-inline: var(--button-padding-inline-compact);
+  --glass-button-padding-block: var(--button-padding-block-compact);
+  --glass-button-gap: var(--spacing-xs);
+  font-size: var(--font-size-control-sm);
+}
+
+:is(.ui-control-button, .ui-glass-button)[data-control-size="micro"] {
+  --glass-button-size: var(--control-height-compact);
+  --glass-button-paint-height: var(--button-height-micro);
+  --glass-button-padding-block: var(--button-padding-block-micro);
+  --glass-button-padding-inline: var(--button-padding-inline-micro);
+  --glass-button-gap: var(--spacing-xs);
+  min-inline-size: var(--control-height-compact);
+  font-size: var(--font-size-control-xs);
+}
+
+.ui-glass-button.ui-glass-button--icon {
+  inline-size: var(--glass-button-size);
+  min-inline-size: var(--glass-button-size);
+  block-size: var(--glass-button-size);
+  padding: 0;
+  font-size: var(--font-size-sm);
+}
+.ui-glass-button--inset:is(.ui-control-button, .ui-glass-button) {
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.ui-glass-button__inset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+  padding: var(--glass-button-padding-block) var(--glass-button-padding-inline);
+  min-block-size: var(--glass-button-paint-height);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  border-radius: var(--border-radius-pill);
+  pointer-events: none;
+}
+
+.ui-glass-button--icon > .ui-glass-button__inset {
+  inline-size: var(--glass-button-paint-height);
+  block-size: var(--glass-button-paint-height);
+  padding: 0;
+}
+
+.ui-glass-button--icon :where(svg) {
+  inline-size: var(--button-icon-size);
+  block-size: var(--button-icon-size);
+}
+
+.ui-button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+  min-inline-size: 0;
+}
+
+:is(.ui-glass-button, .ui-glass-button__inset).indigo-glass,
+.dark
+  :is(.ui-glass-button, .ui-glass-button__inset):is(.green-glass, .red-glass) {
+  color: #fff;
+}
+
+.ui-glass-button:focus-visible {
+  outline: var(--border-width-normal) solid var(--color-blue);
+  outline-offset: var(--border-width-normal);
+}
+
+.ui-glass-button[data-pressed="true"]:not([aria-disabled="true"]) {
+  scale: 0.98;
+  opacity: 0.88;
+  transition-duration: 70ms;
+}
+
+@media (pointer: coarse) {
+  .ui-glass-button[data-pressed="true"]:not([aria-disabled="true"]) {
+    scale: 0.96;
+  }
+}
+
+@media (max-width: 960px), (pointer: coarse) {
+  .ui-control-button,
+  .ui-glass-button {
+    min-inline-size: var(--control-touch-target);
+  }
+}
+
+@media (max-width: 960px) {
+  .ui-button-full-touch {
+    inline-size: 100%;
+  }
+  .ui-button-row
+    > :is(.ui-control-button, .ui-glass-button):not(
+      [data-control-size="compact"],
+      [data-control-size="micro"],
+      .ui-glass-button--icon,
+      .ui-glass-button--inset
+    ) {
+    flex: 1 1 max-content;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-glass-button[data-pressed="true"]:not([aria-disabled="true"]) {
+    scale: 1;
+  }
+}

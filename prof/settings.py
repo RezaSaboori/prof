@@ -35,6 +35,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'apps.core.middleware.FrontendApiMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'social_django.middleware.SocialAuthExceptionMiddleware',  # ← new
@@ -155,3 +156,10 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LOGIN_URL = 'authentication:login'
 LOGIN_REDIRECT_URL = 'dashboard:index'
 LOGOUT_REDIRECT_URL = 'landing_page:home'
+
+# React frontend; disable for legacy-template rollback.
+PROF_REACT_FRONTEND = os.getenv('PROF_REACT_FRONTEND', '1') == '1'
+VITE_DEV_SERVER_URL = os.getenv('VITE_DEV_SERVER_URL', '')
+FRONTEND_DIST_DIR = BASE_DIR / 'frontend' / 'dist'
+if FRONTEND_DIST_DIR.exists():
+    STATICFILES_DIRS.append(('frontend', FRONTEND_DIST_DIR))

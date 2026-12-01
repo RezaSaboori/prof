@@ -1,0 +1,402 @@
+@import "./inter/Inter.css";
+@import "./glass.css";
+@import "./containers.css";
+@import "./page-layout.css";
+
+/* Balance IRANSansX within each line while keeping its 1.5em total font height. */
+@font-face {
+  font-family: "IRANSansXV";
+  src:
+    url("IRANSansXV.woff") format("woff-variations"),
+    /* will be the standard and works in Safari now */ url("IRANSansXV.woff")
+      format("woff");
+  /* for the other supporting browsers */
+  font-weight: 100 1000;
+  font-display: fallback;
+  ascent-override: 96%;
+  descent-override: 54%;
+}
+
+/* Local Persian font faces */
+@font-face {
+  font-family: "IRANSansX";
+  src: url("IRANSansX-Regular.woff") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  ascent-override: 96%;
+  descent-override: 54%;
+}
+
+@font-face {
+  font-family: "IRANSansX";
+  src: url("IRANSansX-Bold.woff") format("woff");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  ascent-override: 96%;
+  descent-override: 54%;
+}
+
+:root {
+  /* * ========================================
+    * Light Theme Color Palette
+    * ========================================
+    */
+  --color-red: rgb(255, 56, 60);
+  --color-orange: rgb(255, 141, 40);
+  --color-yellow: rgb(255, 204, 0);
+  --color-green: rgb(52, 199, 89);
+  --color-mint: rgb(0, 200, 179);
+  --color-teal: rgb(0, 195, 208);
+  --color-cyan: rgb(0, 192, 232);
+  --color-blue: rgb(0, 136, 255);
+  --color-indigo: rgb(97, 85, 245);
+  --color-purple: rgb(203, 48, 224);
+  --color-pink: rgb(255, 45, 85);
+  --color-brown: rgb(172, 127, 94);
+  --color-error: #a7253a;
+
+  --color-gray1: rgb(248, 248, 248);
+  --color-gray2: rgb(228, 228, 228);
+  --color-gray3: rgb(210, 210, 210);
+  --color-gray4: rgb(190, 190, 190);
+  --color-gray5: rgb(170, 170, 170);
+  --color-gray6: rgb(142, 142, 142);
+  --color-gray7: rgb(107, 107, 107);
+  --color-gray8: rgb(87, 87, 87);
+  --color-gray9: rgb(67, 67, 67);
+  --color-gray10: rgb(47, 47, 47);
+  --color-gray11: rgb(27, 27, 27);
+  --color-gray12: rgb(7, 7, 7);
+  --scrollbar-thumb-color: var(--color-gray4);
+  --scrollbar-thumb-hover-color: var(--color-gray6);
+
+  /* * ========================================
+    * Spacing
+    * ========================================
+    */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-2xl: 40px;
+  --spacing-3xl: 48px;
+  --spacing-4xl: 56px;
+  --spacing-5xl: 64px;
+
+  --control-touch-target: 44px;
+  --control-height: 40px;
+  --button-height-compact: 32px;
+  --button-height-micro: 20px;
+  --button-height-inset: calc(var(--control-height) - 2 * var(--spacing-xs));
+  --button-icon-size: 20px;
+  --button-padding-inline: var(--spacing-md);
+  --button-padding-block: var(--spacing-xs);
+  --button-padding-inline-compact: calc(var(--spacing-sm) + var(--spacing-xs));
+  --button-padding-block-compact: var(--spacing-xs);
+  --button-padding-inline-micro: var(--spacing-sm);
+  --button-padding-block-micro: calc(var(--spacing-xs) / 2);
+  --switch-track-height: calc(1.25rem + 2 * var(--spacing-xs));
+  --control-height-compact: var(--button-height-compact);
+
+  /* * ========================================
+    * Border Radius
+    * ========================================
+    */
+  --border-radius-none: 0px;
+  --border-radius-xs: 4px;
+  --border-radius-sm: calc(var(--border-radius-xs) + var(--spacing-xs));
+  --border-radius-md: calc(var(--border-radius-xs) + 2 * var(--spacing-xs));
+  --border-radius-lg: calc(var(--border-radius-xs) + 3 * var(--spacing-xs));
+  --border-radius-xl: calc(var(--border-radius-xs) + 4 * var(--spacing-xs));
+  --border-radius-2xl: calc(var(--border-radius-xs) + 5 * var(--spacing-xs));
+  --border-radius-3xl: calc(var(--border-radius-xs) + 6 * var(--spacing-xs));
+  --border-radius-4xl: calc(var(--border-radius-xs) + 7 * var(--spacing-xs));
+  --border-radius-5xl: calc(var(--border-radius-xs) + 8 * var(--spacing-xs));
+  --border-radius-6xl: calc(var(--border-radius-xs) + 9 * var(--spacing-xs));
+  --border-radius-7xl: calc(var(--border-radius-xs) + 10 * var(--spacing-xs));
+  --border-radius-8xl: calc(var(--border-radius-xs) + 11 * var(--spacing-xs));
+  --border-radius-9xl: calc(var(--border-radius-xs) + 12 * var(--spacing-xs));
+  --border-radius-10xl: calc(var(--border-radius-xs) + 13 * var(--spacing-xs));
+  --border-radius-11xl: calc(var(--border-radius-xs) + 14 * var(--spacing-xs));
+  --border-radius-12xl: calc(var(--border-radius-xs) + 15 * var(--spacing-xs));
+  --border-radius-pill: 9999px;
+  --border-radius-circle: 50%;
+
+  /* * ========================================
+    * Border Width
+    * ========================================
+    */
+  --border-width-none: 0px;
+  --border-width-hairline: 0.5px;
+  --border-width-thin: 1px;
+  --border-width-normal: 2px;
+  --border-width-thick: 4px;
+  --ui-stroke: var(--border-width-thin) solid var(--color-gray3);
+
+  /* * ========================================
+    * Elevation (Box Shadow)
+    * ========================================
+    */
+  --elevation-0: 0 0 0 0 rgba(0, 0, 0, 0);
+  --elevation-1: 0 1px 3px 0 rgba(0, 0, 0, 0.08);
+  --elevation-2: 0 3px 6px 0 rgba(0, 0, 0, 0.12);
+  --elevation-3: 0 6px 12px 0 rgba(0, 0, 0, 0.16);
+  --elevation-4: 0 10px 20px 0 rgba(0, 0, 0, 0.2);
+
+  /* * ========================================
+    * Typography
+    * ========================================
+    */
+  /* Font Family */
+  --font-family-system: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-family-base: "Inter", "IRANSansX", "IRANSansXV",
+    var(--font-family-system);
+  --font-family-persian: "IRANSansX", "IRANSansXV", "Inter",
+    var(--font-family-system);
+  --font-family-control-latin: "Inter", "IRANSansXV", "IRANSansX",
+    var(--font-family-system);
+  --font-family-control-persian: "IRANSansXV", "IRANSansX", "Inter",
+    var(--font-family-system);
+  --font-family-mono: "Courier New", monospace;
+
+  /* Font Size */
+  --font-size-xs: 11px;
+  --font-size-sm: 13px;
+  --font-size-base: 16px;
+  --font-size-lg: 20px;
+  --font-size-xl: 22px;
+  --font-size-2xl: 28px;
+  --font-size-3xl: 34px;
+  --font-size-4xl: 48px;
+
+  --font-size-control: 16px;
+  --font-size-control-sm: 13px;
+  --font-size-control-xs: 11px;
+
+  /* Font Weight */
+  --font-weight-ultralight: 100;
+  --font-weight-thin: 200;
+  --font-weight-light: 300;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-heavy: 800;
+  --font-weight-black: 900;
+
+  --font-weight-control-value: var(--font-weight-regular);
+  --font-weight-control-label: var(--font-weight-medium);
+  --font-weight-control-emphasis: var(--font-weight-semibold);
+
+  /* Line Height */
+  --line-height-tight: 1.2;
+  --line-height-normal: 1.4;
+  --line-height-relaxed: 1.6;
+
+  /* * ========================================
+    * Glass Effect
+    * ========================================
+    */
+  --glass-backdrop-blur: 24px;
+  --glass-backdrop-saturate: 180%;
+  --glass-opacity-light: 0.24;
+  --glass-opacity-medium: 0.36;
+  --glass-opacity-heavy: 0.48;
+  --glass-border-opacity: 0.3;
+
+  /* * ========================================
+    * Motion (Animation)
+    * ========================================
+    */
+  --motion-duration-fast: 0.12s;
+  --motion-duration-normal: 0.2s;
+  --motion-duration-slow: 0.3s;
+  --motion-easing-easeOut: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-easing-easeIn: cubic-bezier(0.4, 0, 1, 1);
+  --motion-easing-easeInOut: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-easing-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (max-width: 960px), (pointer: coarse) {
+  :root {
+    --control-height: var(--control-touch-target);
+    --control-height-compact: var(--control-touch-target);
+  }
+}
+
+.dark {
+  --color-red: rgb(255, 66, 69);
+  --color-orange: rgb(255, 146, 48);
+  --color-yellow: rgb(255, 214, 0);
+  --color-green: rgb(48, 209, 88);
+  --color-mint: rgb(0, 218, 195);
+  --color-teal: rgb(0, 210, 224);
+  --color-cyan: rgb(60, 211, 254);
+  --color-blue: rgb(0, 145, 255);
+  --color-indigo: rgb(107, 93, 255);
+  --color-purple: rgb(219, 52, 242);
+  --color-pink: rgb(255, 55, 95);
+  --color-brown: rgb(183, 138, 102);
+  --color-error: #ff8e99;
+
+  --fill-color-red: rgb(210, 54, 57);
+  --fill-color-orange: rgb(166, 95, 31);
+  --fill-color-yellow: rgb(138, 116, 0);
+  --fill-color-green: rgb(30, 130, 55);
+  --fill-color-mint: rgb(0, 131, 117);
+  --fill-color-teal: rgb(0, 130, 139);
+  --fill-color-cyan: rgb(36, 127, 152);
+  --fill-color-blue: rgb(0, 119, 209);
+  --fill-color-indigo: rgb(100, 86, 238);
+  --fill-color-purple: rgb(190, 45, 211);
+  --fill-color-pink: rgb(217, 47, 81);
+  --fill-color-brown: rgb(143, 108, 80);
+
+  --color-gray1: rgb(7, 7, 7);
+  --color-gray2: rgb(27, 27, 27);
+  --color-gray3: rgb(47, 47, 47);
+  --color-gray4: rgb(67, 67, 67);
+  --color-gray5: rgb(87, 87, 87);
+  --color-gray6: rgb(107, 107, 107);
+  --color-gray7: rgb(142, 142, 142);
+  --color-gray8: rgb(170, 170, 170);
+  --color-gray9: rgb(190, 190, 190);
+  --color-gray10: rgb(210, 210, 210);
+  --color-gray11: rgb(228, 228, 228);
+  --color-gray12: rgb(248, 248, 248);
+}
+
+/* * ========================================
+* Base Body Styles
+* ========================================
+*/
+html {
+  -webkit-font-smoothing: antialiased;
+}
+
+:where(html, [lang]:not([lang=""])) {
+  --font-family-content: var(--font-family-base);
+  --font-family-control: var(--font-family-control-latin);
+  font-family: var(--font-family-content);
+}
+
+:where(
+  [lang]:lang(fa),
+  [lang]:lang(ar),
+  [lang]:lang(ur),
+  [lang]:lang(ps),
+  [lang]:lang(ckb)
+) {
+  --font-family-content: var(--font-family-persian);
+  --font-family-control: var(--font-family-control-persian);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  transition:
+    background-color var(--motion-duration-normal)
+      var(--motion-easing-easeInOut),
+    color var(--motion-duration-normal) var(--motion-easing-easeInOut);
+  background-color: var(--color-gray2);
+}
+
+.force-ltr {
+  direction: ltr !important;
+  unicode-bidi: bidi-override !important;
+  text-align: justify !important;
+}
+
+@media (max-width: 960px) {
+  :root {
+    --spacing-lg: 20px;
+    --spacing-xl: 24px;
+  }
+
+  :where(.page-content, .profile-modal) a:focus-visible {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 2px;
+  }
+}
+
+/* glass-layout-clip: Establish the native scrollport where the scrollbar utility is applied. */
+
+:where(.custom-scrollbar) {
+  --scrollbar-size: 6px;
+  overflow: hidden auto;
+}
+
+/* Move the native scrollbar to the reading edge of RTL content. */
+.scrollbar-inline-start:dir(rtl) {
+  direction: ltr;
+}
+.scrollbar-inline-start:dir(rtl) > * {
+  direction: rtl;
+}
+
+/* Native scrollbar colors for Firefox, which uses the standard properties. */
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb-color) transparent;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+
+/* Invisible track with top/bottom padding */
+::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: calc(
+    var(--spacing-sm) + var(--border-width-thin)
+  ); /* Adds padding to the top and bottom */
+  margin-inline: calc(
+    var(--spacing-sm) + var(--border-width-thin)
+  ); /* Adds padding to the left and right (for horizontal scrollbars) */
+}
+
+/* Floating pill thumb */
+::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb-color);
+  border-radius: var(--border-radius-pill);
+  border: 3px solid transparent; /* Invisible padding around the thumb */
+  background-clip: content-box;
+  cursor: pointer;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover-color);
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  border: 0;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Explicitly disable the arrows/buttons in WebKit */
+::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}

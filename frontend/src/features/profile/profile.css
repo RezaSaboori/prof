@@ -1,0 +1,28 @@
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xl);
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-md);
+}
+.profile-record {
+  --container-radius: max(0px, calc(var(--border-radius-8xl) - 28px));
+}
+.profile-upload-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-lg);
+}
+@media (max-width: 960px) {
+  .profile-fields,
+  .profile-upload-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

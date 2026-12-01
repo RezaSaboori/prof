@@ -1,0 +1,42 @@
+.glass-settings[data-slot="base"] {
+  z-index: 30;
+}
+
+.glass-settings .glass-settings__surface {
+  position: relative;
+  display: block;
+  padding: 0;
+  inline-size: var(
+    --glass-settings-inline-size,
+    min(19rem, calc(100vw - 3 * var(--spacing-md)))
+  );
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-gray12);
+}
+
+.glass-settings__surface[data-placement^="top"] {
+  --glass-settings-origin-y: bottom;
+}
+
+.glass-settings__material.glass {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.glass-settings__fields {
+  position: relative;
+  max-block-size: calc(min(20rem, 45dvh) + 2 * var(--container-padding));
+  padding: var(--container-padding);
+  border-radius: inherit;
+  overscroll-behavior-y: contain;
+  font-size: var(--font-size-sm);
+}
+
+.glass-settings__material,
+.glass-settings__controls {
+  transform-origin: var(--glass-settings-origin-x, left)
+    var(--glass-settings-origin-y, top);
+}

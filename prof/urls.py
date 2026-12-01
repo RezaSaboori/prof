@@ -19,7 +19,10 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 
+from apps.core.views import component_showcase
+
 urlpatterns = [
+    path('__components/', component_showcase),
     path('admin/', admin.site.urls),
     path('pin/', include('apps.core.urls')),
     path('',        include('apps.landing_page.urls', namespace='landing_page')),

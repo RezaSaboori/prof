@@ -1,0 +1,27 @@
+{% load static %}<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Upload your resume. Prof handles the rest. AI-powered job sourcing and tailored application packages.">
+  <title>{{ title }}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/prof.svg' %}">
+  {% for href in styles %}<link rel="stylesheet" href="{{ href }}">{% endfor %}
+  {% if dev_url %}
+  <script type="module">
+    import RefreshRuntime from '{{ dev_url }}/@react-refresh';
+    RefreshRuntime.injectIntoGlobalHook(window);
+    window.$RefreshReg$ = () => {}; window.$RefreshSig$ = () => (type) => type;
+    window.__vite_plugin_react_preamble_installed__ = true;
+  </script>
+  <script type="module" src="{{ dev_url }}/@vite/client"></script>
+  <script type="module" src="{{ dev_url }}/src/main.tsx"></script>
+  {% endif %}
+</head>
+<body>
+  {{ bootstrap|json_script:'prof-bootstrap' }}
+  <div id="root"></div>
+  <noscript>Prof requires JavaScript to display this application.</noscript>
+  {% for src in scripts %}<script type="module" src="{{ src }}"></script>{% endfor %}
+</body>
+</html>
