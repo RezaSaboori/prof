@@ -1,0 +1,53 @@
+/* ── Step Tab Bar ──────────────────────────────────────────────── */
+
+.datasaz-step-tabs {
+  font-family: var(--font-family-control);
+}
+
+/* ── Individual Tab Buttons ────────────────────────────────────── */
+
+.datasaz-step-tab {
+  color: var(--color-gray10);
+  font-family: var(--font-family-control);
+  font-weight: var(--font-weight-control-label);
+  font-size: var(--font-size-control);
+  transition: color var(--motion-duration-normal) var(--motion-easing-easeInOut);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.datasaz-step-tab:not([aria-current], [aria-selected="true"]):hover {
+  color: var(--color-blue);
+}
+
+.dark .datasaz-step-tab {
+  color: var(--color-gray12);
+}
+
+/* The shared indicator follows the selected tab inside the rail. */
+/* glass-layout-clip: Scroll a horizontal control rail when its tabs exceed the available width. */
+.ui-glass-tabs {
+  display: block;
+  flex: none;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  inline-size: fit-content;
+  border-radius: var(--border-radius-pill);
+}
+.ui-glass-tabs__placeholder { display: none; }
+.datasaz-step-tabs.ui-glass-tabs__list {
+  background: transparent;
+  block-size: auto;
+}
+.ui-glass-tabs__list--animated::after { transition-timing-function: var(--motion-easing-settle); }
+.ui-glass-tabs__label { color: inherit; font-size: inherit; font-weight: inherit; white-space: nowrap; }
+.ui-glass-tabs__list .ui-glass-tabs__cursor { display: none; }
+.ui-glass-tabs__panel { padding: var(--spacing-md) 0 0; width: 100%; }
+
+@media (max-width: 960px) {
+  .ui-glass-tabs__tab:focus-visible {
+    outline: var(--border-width-normal) solid var(--color-blue);
+    outline-offset: calc(-1 * var(--border-width-normal));
+  }
+}

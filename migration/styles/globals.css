@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@config "../../tailwind.config.js";
+@source not inline("container");
+@custom-variant mobile (@media (max-width: 960px));
+/* HeroUI uses sm for its desktop utility overrides. */
+@custom-variant sm (@media (width > 960px));
+
+@layer utilities {
+  .rounded-full { border-radius: var(--border-radius-pill); }
+}
+
+:where([dir="rtl"]) :dir(rtl) {
+  text-align: start;
+}
+

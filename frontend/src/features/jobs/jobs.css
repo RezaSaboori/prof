@@ -1,0 +1,71 @@
+.jobs-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-md);
+}
+.jobs-heading h1 {
+  flex: 1;
+}
+.jobs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-lg);
+}
+.prof-job > .container__body {
+  flex: 1;
+  gap: var(--spacing-sm);
+}
+.job-heading {
+  display: flex;
+  gap: var(--spacing-sm);
+  align-items: center;
+  inline-size: 100%;
+}
+.job-heading > div {
+  flex: 1;
+  min-inline-size: 0;
+}
+.company-logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--spacing-5xl);
+  block-size: var(--spacing-5xl);
+  border-radius: var(--border-radius-xl);
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+}
+.company-logo img {
+  inline-size: 75%;
+  block-size: 75%;
+  object-fit: contain;
+}
+.job-description {
+  white-space: normal;
+}
+.document-preview {
+  line-height: var(--line-height-relaxed);
+  overflow-wrap: anywhere;
+}
+.document-preview :is(p, ul, ol, blockquote, h1, h2, h3, h4) {
+  margin-block: var(--spacing-sm);
+}
+.document-preview pre {
+  white-space: pre-wrap;
+}
+.document-preview table {
+  inline-size: 100%;
+}
+.document-footer {
+  inline-size: 100%;
+}
+.ui-input-field.document-editor {
+  min-block-size: 40dvh;
+  max-block-size: none;
+}
+@media (max-width: 960px) {
+  .jobs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

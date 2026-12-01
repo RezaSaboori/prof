@@ -1,0 +1,275 @@
+/* Container types share a shell. Variants supply its two geometry values. */
+:where(.container, .card_container, .modal_container, .grid_container) {
+  --container-radius: 0px;
+  --container-padding: 0px;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  border-radius: var(--container-radius);
+  padding: var(--container-padding);
+  gap: var(--container-padding);
+  overflow: visible;
+}
+
+:where(.container, .card_container, .modal_container) {
+  display: flex;
+  flex-direction: column;
+}
+
+.grid_container {
+  display: grid;
+}
+.card_container {
+  inline-size: 100%;
+}
+
+.modal_container {
+  isolation: isolate;
+}
+
+/* Put a hard clip on the part whose contents must follow the curve. */
+.container__clip {
+  border-radius: inherit;
+  overflow: clip;
+}
+
+/* The frame preserves the layout edge. The viewport borrows room for paint. */
+.container-scroll-frame {
+  --container-scroll-clearance: 0px;
+  min-inline-size: 0;
+  container-type: inline-size;
+  border-radius: var(--container-radius, 0px);
+}
+
+:where(.container-scroll-viewport) {
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.container-scroll-frame > .container-scroll-viewport {
+  margin: calc(-1 * var(--container-scroll-clearance));
+  border-radius: calc(
+    var(--container-radius, 0px) + var(--container-scroll-clearance)
+  );
+  max-block-size: calc(
+    var(--container-scroll-content-limit) + 2 *
+      var(--container-scroll-clearance)
+  );
+  scrollbar-gutter: stable both-edges;
+}
+
+.container-scroll-frame > .container-scroll-viewport::-webkit-scrollbar-track {
+  /* Keep the thumb beyond the rounded part of the scroll clip. */
+  margin-block: calc(
+    var(--container-radius, 0px) + var(--container-scroll-clearance)
+  );
+}
+
+.container-scroll-viewport > .container-scroll-stack {
+  /* The viewport's real gutter consumes some of the borrowed space. */
+  padding-inline: max(0px, calc((100% - 100cqi) / 2));
+  padding-block: var(--container-scroll-clearance);
+  overflow: clip;
+}
+
+/* A measured fitting stack can paint across the provisional scroll edge. */
+.container-scroll-frame > .container-scroll-viewport[data-scroll-fit],
+.container-scroll-viewport[data-scroll-fit] > .container-scroll-stack {
+  overflow: visible;
+}
+
+/* Keep an intentional content inset constant across classic and overlay bars. */
+.container-scroll-inset {
+  padding-inline: max(
+    0px,
+    calc(var(--container-scroll-content-inset, 0px) - (100cqi - 100%) / 2)
+  );
+}
+
+/* Small scroll regions can use the same box for the viewport and its inset. */
+.container-scroll-pad {
+  --container-scroll-clearance: var(--spacing-xs);
+  padding: var(--container-scroll-clearance);
+  margin: calc(-1 * var(--container-scroll-clearance));
+}
+
+.container__header {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: var(--spacing-md);
+}
+
+.container__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--container-padding);
+}
+
+:where(.container__header, .container__body, .container__footer) {
+  min-inline-size: 0;
+}
+:where(.container__header, .container__body, .container__footer):empty {
+  display: none;
+}
+
+.card_container > .container__footer {
+  align-items: center;
+}
+
+.modal_container > :is(.container__header, .container__footer) {
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.modal_container > .container__body {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+  --container-scroll-clearance: var(--spacing-xs);
+  padding-block: var(--container-scroll-clearance);
+  margin-block: calc(-1 * var(--container-scroll-clearance));
+}
+
+/* Each pair uses the same theme radius and a stable inset. */
+.container_compact_xs,
+.container_standard_xs {
+  --container-radius: var(--border-radius-xs);
+}
+.container_compact_xs {
+  --container-padding: 12px;
+}
+.container_standard_xs {
+  --container-padding: 16px;
+}
+
+.container_compact_sm,
+.container_standard_sm {
+  --container-radius: var(--border-radius-sm);
+}
+.container_compact_sm {
+  --container-padding: 12px;
+}
+.container_standard_sm {
+  --container-padding: 16px;
+}
+
+.container_compact_md,
+.container_standard_md {
+  --container-radius: var(--border-radius-md);
+}
+.container_compact_md {
+  --container-padding: 12px;
+}
+.container_standard_md {
+  --container-padding: 16px;
+}
+
+.container_compact_lg,
+.container_standard_lg {
+  --container-radius: var(--border-radius-lg);
+}
+.container_compact_lg {
+  --container-padding: 12px;
+}
+.container_standard_lg {
+  --container-padding: 16px;
+}
+
+.container_compact_xl,
+.container_standard_xl {
+  --container-radius: var(--border-radius-xl);
+}
+.container_compact_xl {
+  --container-padding: 12px;
+}
+.container_standard_xl {
+  --container-padding: 16px;
+}
+
+.container_compact_2xl,
+.container_standard_2xl {
+  --container-radius: var(--border-radius-3xl);
+}
+.container_compact_2xl {
+  --container-padding: 12px;
+}
+.container_standard_2xl {
+  --container-padding: 16px;
+}
+
+.container_compact_3xl,
+.container_standard_3xl {
+  --container-radius: var(--border-radius-4xl);
+}
+.container_compact_3xl {
+  --container-padding: 16px;
+}
+.container_standard_3xl {
+  --container-padding: 20px;
+}
+
+.container_compact_4xl,
+.container_standard_4xl {
+  --container-radius: var(--border-radius-6xl);
+}
+.container_compact_4xl {
+  --container-padding: 20px;
+}
+.container_standard_4xl {
+  --container-padding: 24px;
+}
+
+.container_compact_5xl,
+.container_standard_5xl {
+  --container-radius: var(--border-radius-8xl);
+}
+.container_compact_5xl {
+  --container-padding: 20px;
+}
+.container_standard_5xl {
+  --container-padding: 28px;
+}
+
+.container_compact_6xl,
+.container_standard_6xl {
+  --container-radius: var(--border-radius-9xl);
+}
+.container_compact_6xl {
+  --container-padding: 24px;
+}
+.container_standard_6xl {
+  --container-padding: 32px;
+}
+
+.container_compact_7xl,
+.container_standard_7xl {
+  --container-radius: var(--border-radius-11xl);
+}
+.container_compact_7xl {
+  --container-padding: 28px;
+}
+.container_standard_7xl {
+  --container-padding: 36px;
+}
+
+.container_compact_8xl,
+.container_standard_8xl {
+  --container-radius: calc(var(--border-radius-12xl) + 2 * var(--spacing-xs));
+}
+.container_compact_8xl {
+  --container-padding: 32px;
+}
+.container_standard_8xl {
+  --container-padding: 44px;
+}
+
+.container_compact_9xl,
+.container_standard_9xl {
+  --container-radius: calc(var(--border-radius-12xl) + 5 * var(--spacing-xs));
+}
+.container_compact_9xl {
+  --container-padding: 36px;
+}
+.container_standard_9xl {
+  --container-padding: 52px;
+}
