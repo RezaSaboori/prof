@@ -3,19 +3,26 @@ import requests
 from django.conf import settings
 from django.utils import timezone
 from datetime import timedelta
+from apps.core.n8n import cloudflare_headers
 
 ACTIVE = ('starting', 'running', 'unknown')
 SUPPORT = 'Please contact support.'
 
 
 def api_get(path, **params):
+    url = settings.N8N_API_URL.rstrip('/') + path
     response = requests.get(
-        settings.N8N_API_URL.rstrip('/') + path,
-        headers={'X-N8N-API-KEY': settings.N8N_API_KEY}, params=params,
+        url,
+        headers={**cloudflare_headers(url), 'X-N8N-API-KEY': settings.N8N_API_KEY}, params=params,
         timeout=(5, 15), allow_redirects=False,
     )
     response.raise_for_status()
-    return response.json()
+    if not 200 <= response.status_code < 300:
+        raise requests.RequestException('n8n API did not return a successful response')
+    data = response.json()
+    if not isinstance(data, dict):
+        raise ValueError('Invalid n8n API response')
+    return data
 
 
 def serialize(run):
@@ -28,9 +35,9 @@ def serialize(run):
 
 
 def webhook_matches(execution, run):
-    nodes = execution.get('workflowData', {}).get('nodes', [])
+    nodes = (execution.get('workflowData') or {}).get('nodes', [])
     triggers = {n['name'] for n in nodes if n.get('type') == 'n8n-nodes-base.webhook'}
-    results = execution.get('data', {}).get('resultData', {}).get('runData', {})
+    results = ((execution.get('data') or {}).get('resultData') or {}).get('runData', {})
     for name in triggers:
         for step in results.get(name, []):
             for branch in step.get('data', {}).get('main', []):
@@ -101,7 +108,7 @@ def reconcile(run):
                     params['cursor'] = cursor
                 page = api_get('/executions', **params)
                 for candidate in page.get('data', []):
-                    if 'data' not in candidate:
+                    if not candidate.get('data') or not candidate.get('workflowData'):
                         candidate = api_get('/executions/' + str(candidate['id']), includeData='true')
                     if webhook_matches(candidate, run):
                         execution = candidate
@@ -116,7 +123,11 @@ def reconcile(run):
                 run.status = 'failed'
                 run.message = 'The job search stopped because of a workflow error. ' + SUPPORT
             elif status == 'success':
-                run.supabase_saved = verify_saved(execution, run)
+                # Execution success is independent of the save-verification service.
+                try:
+                    run.supabase_saved = verify_saved(execution, run)
+                except (requests.RequestException, ValueError, KeyError, TypeError):
+                    run.supabase_saved = None
                 run.status = 'completed'
                 run.message = ('Your job search completed and its results were saved.' if run.supabase_saved
                                else 'The workflow completed, but saved job results could not be confirmed. ' + SUPPORT)

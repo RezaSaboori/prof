@@ -5,6 +5,7 @@ import time
 import requests
 from dataclasses import dataclass, field
 from typing import Any
+from .n8n import cloudflare_headers
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +79,9 @@ class WebhookClient:
                 response = self._session.post(
                     self.config.url,
                     json=payload,
+                    headers=cloudflare_headers(self.config.url),
                     timeout=self.config.timeout,
+                    allow_redirects=False,
                 )
                 last_status = response.status_code
                 duration_ms = int((time.monotonic() - start) * 1000)
@@ -97,7 +100,7 @@ class WebhookClient:
                     continue
 
                 # Non-retryable HTTP error (4xx except 429)
-                if not response.ok:
+                if not 200 <= response.status_code < 300:
                     last_error = f"HTTP {response.status_code}: {response.text[:200]}"
                     logger.error("Webhook non-retryable error: %s", last_error)
                     return WebhookResult(

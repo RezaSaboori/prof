@@ -15,6 +15,7 @@ from django.core.validators import URLValidator
 from .models import MentorRun
 from .services.mentor_tracking import ACTIVE, SUPPORT, api_get, reconcile, serialize
 from .services.search_preferences import PREFERENCE_LABELS, preference_keywords
+from apps.core.n8n import cloudflare_headers
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +117,7 @@ def _start_job(request, custom=False):
                 return error('The job search workflow is unavailable.', 503)
         except (requests.RequestException, ValueError):
             return error('We could not connect to the job search service.', 503)
-    headers = {'Content-Type': 'application/json'}
+    headers = {**cloudflare_headers(webhook_url), 'Content-Type': 'application/json'}
     secret = getattr(settings, f'N8N_GATEWAY_SECRET_HEADER_VALUE_{route}')
     if secret:
         headers[getattr(settings, f'N8N_GATEWAY_SECRET_HEADER_NAME_{route}')] = secret

@@ -106,38 +106,31 @@ STRIPE_SECRET_KEY    = os.getenv('STRIPE_SECRET_KEY', '')
 STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET', '')
 
 # ── n8n Gateway Webhook ────────────────────────────────────────────
-N8N_GATEWAY_URL_MENTOR = os.getenv('N8N_GATEWAY_URL_MENTOR', 'https://dietpi.taild764a0.ts.net/webhook/mentor')
-N8N_API_URL = os.getenv('N8N_API_URL', 'https://dietpi.taild764a0.ts.net/api/v1')
+N8N_GATEWAY_URL_MENTOR = os.getenv('N8N_GATEWAY_URL_MENTOR', 'https://n8n.proflab.us/webhook/mentor')
+N8N_API_URL = os.getenv('N8N_API_URL', 'https://n8n.proflab.us/api/v1')
 N8N_API_KEY = os.getenv('N8N_API_KEY', '')
+N8N_CF_ACCESS_CLIENT_ID = os.getenv('N8N_CF_ACCESS_CLIENT_ID', '')
+N8N_CF_ACCESS_CLIENT_SECRET = os.getenv('N8N_CF_ACCESS_CLIENT_SECRET', '')
 N8N_MENTOR_WORKFLOW_ID = os.getenv('N8N_MENTOR_WORKFLOW_ID', 'JA18zduPz7acBQCaYwenZ')
 N8N_SEARCH_WORKFLOW_ID = os.getenv('N8N_SEARCH_WORKFLOW_ID', 'W5wVCLSPTQivJpxK')
-N8N_GATEWAY_URL_SEARCH = os.getenv('N8N_GATEWAY_URL_SEARCH', 'https://dietpi.taild764a0.ts.net/webhook/search')
+N8N_GATEWAY_URL_SEARCH = os.getenv('N8N_GATEWAY_URL_SEARCH', 'https://n8n.proflab.us/webhook/search')
 N8N_GATEWAY_SECRET_HEADER_NAME_SEARCH = os.getenv('N8N_GATEWAY_SECRET_HEADER_NAME_SEARCH', 'Search-Workflow-Secret')
 N8N_GATEWAY_SECRET_HEADER_VALUE_SEARCH = os.getenv('N8N_GATEWAY_SECRET_HEADER_VALUE_SEARCH', '')
-N8N_GATEWAY_URL_CUSTOM = os.getenv('N8N_GATEWAY_URL_CUSTOM', 'https://dietpi.taild764a0.ts.net/webhook/custom')
+N8N_GATEWAY_URL_CUSTOM = os.getenv('N8N_GATEWAY_URL_CUSTOM', 'https://n8n.proflab.us/webhook/custom')
 N8N_GATEWAY_SECRET_HEADER_NAME_CUSTOM = os.getenv('N8N_GATEWAY_SECRET_HEADER_NAME_CUSTOM', 'Custom-Workflow-Secret')
 N8N_GATEWAY_SECRET_HEADER_VALUE_CUSTOM = os.getenv('N8N_GATEWAY_SECRET_HEADER_VALUE_CUSTOM', '')
 N8N_GATEWAY_SECRET_HEADER_NAME_MENTOR = os.getenv('N8N_GATEWAY_SECRET_HEADER_NAME_MENTOR', 'Mentor-Workflow-Secret')
 N8N_GATEWAY_SECRET_HEADER_VALUE_MENTOR = os.getenv('N8N_GATEWAY_SECRET_HEADER_VALUE_MENTOR', '')
+N8N_GATEWAY_URL_RESUME_CHAT = os.getenv('N8N_GATEWAY_URL_RESUME_CHAT', '')
+N8N_GATEWAY_SECRET_HEADER_NAME_RESUME_CHAT = os.getenv('N8N_GATEWAY_SECRET_HEADER_NAME_RESUME_CHAT', 'Resume-Chat-Workflow-Secret')
+N8N_GATEWAY_SECRET_HEADER_VALUE_RESUME_CHAT = os.getenv('N8N_GATEWAY_SECRET_HEADER_VALUE_RESUME_CHAT', '')
+N8N_GATEWAY_URL_LETTER_CHAT = os.getenv('N8N_GATEWAY_URL_LETTER_CHAT', '')
+N8N_GATEWAY_SECRET_HEADER_NAME_LETTER_CHAT = os.getenv('N8N_GATEWAY_SECRET_HEADER_NAME_LETTER_CHAT', 'Letter-Chat-Workflow-Secret')
+N8N_GATEWAY_SECRET_HEADER_VALUE_LETTER_CHAT = os.getenv('N8N_GATEWAY_SECRET_HEADER_VALUE_LETTER_CHAT', '')
 
 N8N_GATEWAY_URL                  = os.getenv('N8N_GATEWAY_URL', '')
 N8N_GATEWAY_SECRET_HEADER_NAME   = os.getenv('N8N_GATEWAY_SECRET_HEADER_NAME', 'X-Workflow-Secret')
 N8N_GATEWAY_SECRET_HEADER_VALUE  = os.getenv('N8N_GATEWAY_SECRET_HEADER_VALUE', '')
-
-# ── n8n Gateway Webhook — Mode 1: Mentor ────────────────────────────
-N8N_GATEWAY_URL_MODE1                  = os.getenv('N8N_GATEWAY_URL_MODE1', '')
-N8N_GATEWAY_SECRET_HEADER_NAME_MODE1   = os.getenv('N8N_GATEWAY_SECRET_HEADER_NAME_MODE1', 'Mode1-Workflow-Secret')
-N8N_GATEWAY_SECRET_HEADER_VALUE_MODE1  = os.getenv('N8N_GATEWAY_SECRET_HEADER_VALUE_MODE1', '')
-
-# ── n8n Gateway Webhook — Mode 2: Keywords ──────────────────────────
-N8N_GATEWAY_URL_MODE2                  = os.getenv('N8N_GATEWAY_URL_MODE2', '')
-N8N_GATEWAY_SECRET_HEADER_NAME_MODE2   = os.getenv('N8N_GATEWAY_SECRET_HEADER_NAME_MODE2', 'Mode2-Workflow-Secret')
-N8N_GATEWAY_SECRET_HEADER_VALUE_MODE2  = os.getenv('N8N_GATEWAY_SECRET_HEADER_VALUE_MODE2', '')
-
-# ── n8n Gateway Webhook — Mode 3: Link or JD ────────────────────────
-N8N_GATEWAY_URL_MODE3                  = os.getenv('N8N_GATEWAY_URL_MODE3', '')
-N8N_GATEWAY_SECRET_HEADER_NAME_MODE3   = os.getenv('N8N_GATEWAY_SECRET_HEADER_NAME_MODE3', 'Mode3-Workflow-Secret')
-N8N_GATEWAY_SECRET_HEADER_VALUE_MODE3  = os.getenv('N8N_GATEWAY_SECRET_HEADER_VALUE_MODE3', '')
 
 # ── Social Auth: Increase timeout for slow connections ──────────────
 REQUESTS_TIMEOUT = 15.0

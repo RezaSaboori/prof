@@ -13,6 +13,8 @@ from .services.mentor_tracking import reconcile
 
 
 @override_settings(SUPABASE_URL='https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY='test-key',
+                   N8N_API_URL='https://n8n.example/api/v1',
+                   N8N_CF_ACCESS_CLIENT_ID='test-client', N8N_CF_ACCESS_CLIENT_SECRET='test-cf-secret',
                    N8N_GATEWAY_URL_MENTOR='https://n8n.example/webhook/mentor',
                    N8N_GATEWAY_SECRET_HEADER_VALUE_MENTOR='test-secret', N8N_API_KEY='test-api-key')
 class MentorStartTests(TestCase):
@@ -39,6 +41,8 @@ class MentorStartTests(TestCase):
         self.assertEqual(get.call_args.kwargs['params'], {'email': 'eq.member@example.com', 'select': 'id,work_style,blocked_industries,blocked_companies,blocked_titles,blocked_details', 'limit': 2})
         self.assertEqual(post.call_args.kwargs['json'], [{'user_id': 3, 'max_jobs': 8, 'request_id': str(MentorRun.objects.get().pk)}])
         self.assertEqual(post.call_args.kwargs['headers']['Content-Type'], 'application/json')
+        self.assertEqual(post.call_args.kwargs['headers']['CF-Access-Client-Secret'], 'test-cf-secret')
+        self.assertNotIn('X-N8N-API-KEY', post.call_args.kwargs['headers'])
         post.assert_called_once()
 
     @patch('apps.dashboard.views_mentor.requests.post')
@@ -149,6 +153,46 @@ class MentorStartTests(TestCase):
         self.assertEqual(run.status, 'completed')
         self.assertTrue(run.supabase_saved)
 
+    @patch('apps.dashboard.services.mentor_tracking.api_get')
+    def test_discovery_fetches_workflow_snapshot_missing_from_list(self, api):
+        run = MentorRun.objects.create(user=self.user, profile_id=3, max_jobs=2, status='running')
+        execution = self.execution(run, 'success')
+        summary = {k: v for k, v in execution.items() if k != 'workflowData'}
+        api.side_effect = [{'data': [summary]}, execution]
+        reconcile(run)
+        self.assertEqual(run.status, 'completed')
+        self.assertEqual(run.execution_id, '123')
+        self.assertEqual(api.call_args.args[0], '/executions/123')
+
+    @patch('apps.dashboard.services.mentor_tracking.verify_saved', side_effect=requests.Timeout())
+    @patch('apps.dashboard.services.mentor_tracking.api_get')
+    def test_save_verification_outage_preserves_execution_success(self, api, verify):
+        run = MentorRun.objects.create(user=self.user, profile_id=3, max_jobs=2, status='running', execution_id='123')
+        api.return_value = self.execution(run, 'success')
+        reconcile(run)
+        self.assertEqual(run.status, 'completed')
+        self.assertIsNone(run.supabase_saved)
+        self.assertIn('could not be confirmed', run.message)
+
+    @patch('apps.dashboard.services.mentor_tracking.api_get')
+    def test_terminal_failure_statuses_are_persisted(self, api):
+        for status in ('error', 'canceled', 'crashed'):
+            with self.subTest(status=status):
+                run = MentorRun.objects.create(user=self.user, profile_id=3, max_jobs=2, status='running', execution_id='123')
+                api.return_value = self.execution(run, status)
+                reconcile(run)
+                run.refresh_from_db()
+                self.assertEqual(run.status, 'failed')
+
+    @patch('apps.dashboard.services.mentor_tracking.api_get')
+    def test_execution_without_saved_data_remains_unconfirmed(self, api):
+        run = MentorRun.objects.create(user=self.user, profile_id=3, max_jobs=2, status='running')
+        api.side_effect = [{'data': [{'id': '123', 'data': None, 'workflowData': None}]},
+                           {'id': '123', 'status': 'running', 'data': None, 'workflowData': None}]
+        reconcile(run)
+        self.assertEqual(run.status, 'running')
+        self.assertEqual(run.execution_id, '')
+
     @patch('apps.dashboard.services.mentor_tracking.api_get', side_effect=requests.Timeout())
     def test_monitor_outage_does_not_invent_workflow_failure(self, api):
         run = MentorRun.objects.create(user=self.user, max_jobs=2, status='running')
@@ -241,6 +285,7 @@ class MentorStartTests(TestCase):
                 self.assertEqual(post.call_args.kwargs['json'], [{
                     'user_id': 3, 'max_jobs': 8, 'request_id': str(run.pk), 'keywords': {label: ['Remote']}}])
                 self.assertEqual(post.call_args.kwargs['headers']['Search-Workflow-Secret'], 'search-secret')
+                self.assertEqual(post.call_args.kwargs['headers']['CF-Access-Client-Id'], 'test-client')
                 self.assertNotIn('Mentor-Workflow-Secret', post.call_args.kwargs['headers'])
                 self.assertEqual(self.api.call_args.args[0], '/workflows/' + settings.N8N_SEARCH_WORKFLOW_ID)
                 MentorRun.objects.filter(pk=run.pk).update(status='stopped')
@@ -295,6 +340,7 @@ class MentorStartTests(TestCase):
         self.assertEqual(post.call_args.args[0], 'https://n8n.example/webhook/custom')
         self.assertEqual(post.call_args.kwargs['json'], [{'user_id': 3, 'input': url, 'request_id': str(run.pk)}])
         self.assertEqual(post.call_args.kwargs['headers']['Custom-Workflow-Secret'], 'custom-secret')
+        self.assertEqual(post.call_args.kwargs['headers']['CF-Access-Client-Id'], 'test-client')
         self.assertEqual(get.call_args.kwargs['params']['select'], 'id')
         self.api.assert_not_called()
         # Repeated submission must not dispatch the same link twice.
