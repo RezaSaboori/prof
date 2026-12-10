@@ -1,3 +1,4 @@
+from decimal import Decimal
 import requests
 import logging
 import json
@@ -12,8 +13,6 @@ from django.conf import settings
 import os
 from django.views.decorators.http import require_POST
 from django.conf import settings
-import tempfile
-import pymupdf4llm
 
 from apps.dashboard.services import (
     company_research_service,
@@ -24,6 +23,9 @@ from apps.dashboard.services import (
     logo_service,
     score_rationale_service,
 )
+from apps.dashboard.services.search_preferences import PREFERENCE_LABELS
+from .models import ResumeOnboarding
+from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
@@ -73,10 +75,14 @@ def infos(request):
 def api_user_info_get(request):
     """Proxy GET — fetch user_info row for the logged-in user."""
     email = request.user.email
+    params = {'email': f'eq.{email}', 'limit': 1}
+    preferences_only = request.GET.get('scope') == 'search-preferences'
+    if preferences_only:
+        params['select'] = ','.join(PREFERENCE_LABELS)
     try:
         resp = _session.get(
             f'{settings.SUPABASE_URL}/rest/v1/user_info',
-            params={'email': f'eq.{email}', 'limit': 1},
+            params=params,
             headers=_supabase_headers(),
             timeout=(5, 15),  # (connect timeout, read timeout)
         )
@@ -107,7 +113,8 @@ def api_user_info_get(request):
                     row[col] = []
 
         # Rename 'experiences' → 'experience' to match what the JS expects
-        row['experience'] = row.pop('experiences', [])
+        if not preferences_only:
+            row['experience'] = row.pop('experiences', [])
 
         return JsonResponse(row, safe=False)
 
@@ -206,6 +213,8 @@ def api_user_info_save(request):
         body = json.loads(request.body)
     except json.JSONDecodeError:
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
+    if not isinstance(body, dict):
+        return JsonResponse({'error': 'Invalid profile data.'}, status=400)
 
     email = request.user.email
 
@@ -229,6 +238,8 @@ def api_user_info_save(request):
         'website':  'website',
         'location': 'location',
     }
+
+    confirm_resume = body.get('confirm_resume') is True
 
     def serialize_json_field(val):
         """Ensure JSON-serialisable value becomes a JSON string for Supabase."""
@@ -270,6 +281,15 @@ def api_user_info_save(request):
 
     # ── Step 2: build the payload ─────────────────────────────────────────────
     payload = {}
+    if confirm_resume:
+        if len(existing_rows) != 1 or existing_rows[0].get('resume_analysis') is not True:
+            return JsonResponse({'error': 'Wait for resume analysis before confirming.'}, status=409)
+        payload['resume_confirmation'] = True
+        if existing_rows[0].get('resume_confirmation') is not True:
+            run, _ = ResumeOnboarding.objects.get_or_create(user=request.user)
+            ResumeOnboarding.objects.filter(pk=run.pk, confirmed_at__isnull=True).update(
+                confirmed_at=timezone.now(), content='',
+            )
 
     # Scalar fields – only include keys that were sent in the request body
     for body_key, db_col in SCALAR_COLUMNS_MAP.items():
@@ -362,229 +382,18 @@ def jobs(request):
 
 
 @login_required
-@require_POST
-def api_upload_resume(request):
-    """
-    Receives a PDF resume via XHR (FormData key: 'resume').
-    Converts it to Markdown using pymupdf4llm, saves the result to
-    Supabase user_info.original_resume, and sets original_resume_status = 1.
-    Returns JSON { "status": "ok" } or { "error": "..." }.
-    """
-
-
-    resume = request.FILES.get('resume')
-    if not resume:
-        return JsonResponse({'error': 'No file provided.'}, status=400)
-
-    allowed_ext = {'.pdf'}
-    ext = os.path.splitext(resume.name)[1].lower()
-    if ext not in allowed_ext:
-        return JsonResponse({'error': 'Only PDF files are supported.'}, status=415)
-
-    MAX_SIZE = 10 * 1024 * 1024  # 10 MB
-    if resume.size > MAX_SIZE:
-        return JsonResponse({'error': 'File exceeds 10 MB limit.'}, status=413)
-
-    email = request.user.email
-
-    try:
-        with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as tmp:
-            for chunk in resume.chunks():
-                tmp.write(chunk)
-            tmp_path = tmp.name
-
-        try:
-            md = pymupdf4llm.to_markdown(tmp_path)
-        finally:
-            os.remove(tmp_path)
-
-    except Exception as exc:
-        logger.error('pymupdf4llm conversion failed for %s: %s', email, exc)
-        return JsonResponse({'error': 'Failed to convert PDF to markdown.'}, status=500)
-
-    # Upsert original_resume and set original_resume_status = 1
-    try:
-        # Check if row exists
-        get_resp = _session.get(
-            f'{settings.SUPABASE_URL}/rest/v1/user_info',
-            params={'email': f'eq.{email}', 'limit': 1},
-            headers=_supabase_headers(),
-            timeout=(5, 15),
-        )
-        if not get_resp.ok:
-            logger.error('Supabase GET error %s (resume upload): %s', get_resp.status_code, get_resp.text)
-            return JsonResponse({'error': f'Supabase {get_resp.status_code}'}, status=502)
-
-        row_exists = bool(get_resp.json())
-        resume_payload = {
-            'original_resume': md,
-        }
-
-        if row_exists:
-            resp = _session.patch(
-                f'{settings.SUPABASE_URL}/rest/v1/user_info',
-                params={'email': f'eq.{email}'},
-                json=resume_payload,
-                headers={**_supabase_headers(), 'Prefer': 'return=minimal'},
-                timeout=(5, 30),
-            )
-        else:
-            resume_payload['email'] = email
-            resp = _session.post(
-                f'{settings.SUPABASE_URL}/rest/v1/user_info',
-                json=resume_payload,
-                headers={**_supabase_headers(), 'Prefer': 'return=minimal'},
-                timeout=(5, 30),
-            )
-
-        if not resp.ok:
-            logger.error('Supabase resume save error %s for %s: %s', resp.status_code, email, resp.text)
-            return JsonResponse({'error': f'Supabase {resp.status_code}', 'detail': resp.text}, status=502)
-
-        return JsonResponse({'status': 'ok'})
-
-    except requests.exceptions.Timeout:
-        logger.error('Supabase timed out saving resume for %s', email)
-        return JsonResponse({'error': 'timeout'}, status=504)
-    except requests.exceptions.ConnectionError as exc:
-        logger.error('Supabase connection error saving resume for %s: %s', email, exc)
-        return JsonResponse({'error': 'connection_error'}, status=502)
-    except requests.RequestException as exc:
-        logger.error('resume upload failed for %s: %s', email, exc)
-        return JsonResponse({'error': str(exc)}, status=502)
-    
-@login_required
-@require_http_methods(['GET'])
-def api_resume_status(request):
-    """
-    Returns only the original_resume_status scalar for the logged-in user.
-    Used by upload.js to poll and update the upload-hero glass state.
-    """
-    email = request.user.email
-    try:
-        resp = _session.get(
-            f'{settings.SUPABASE_URL}/rest/v1/user_info',
-            params={
-                'email':  f'eq.{email}',
-                'select': 'original_resume_status',
-                'limit':  1,
-            },
-            headers=_supabase_headers(),
-            timeout=(5, 8),
-        )
-        if not resp.ok:
-            logger.error('Supabase resume_status GET error %s: %s', resp.status_code, resp.text)
-            return JsonResponse({'error': f'Supabase {resp.status_code}'}, status=502)
-
-        rows = resp.json()
-        if not rows:
-            return JsonResponse({'original_resume_status': 0})
-
-        return JsonResponse({'original_resume_status': rows[0].get('original_resume_status', 0)})
-
-    except requests.exceptions.Timeout:
-        logger.error('Supabase resume_status GET timed out for %s', email)
-        return JsonResponse({'error': 'timeout'}, status=504)
-    except requests.exceptions.ConnectionError as e:
-        logger.error('Supabase resume_status GET connection error for %s: %s', email, e)
-        return JsonResponse({'error': 'connection_error'}, status=502)
-    except requests.RequestException as e:
-        logger.error('resume_status GET failed for %s: %s', email, e)
-        return JsonResponse({'error': str(e)}, status=502)
-    
-@login_required
-@require_POST
-def api_set_resume_status(request):
-    """
-    Accepts { "original_resume_status": <int> } and writes it to Supabase.
-    Called by the Send button in upload.js to manually advance the status to 1.
-    """
-    try:
-        body = json.loads(request.body)
-    except json.JSONDecodeError:
-        return JsonResponse({'error': 'Invalid JSON'}, status=400)
-
-    new_status = body.get('original_resume_status')
-    if not isinstance(new_status, int):
-        return JsonResponse({'error': 'original_resume_status must be an integer'}, status=400)
-
-    email = request.user.email
-    try:
-        get_resp = _session.get(
-            f'{settings.SUPABASE_URL}/rest/v1/user_info',
-            params={'email': f'eq.{email}', 'limit': 1},
-            headers=_supabase_headers(),
-            timeout=(5, 10),
-        )
-        if not get_resp.ok:
-            return JsonResponse({'error': f'Supabase {get_resp.status_code}'}, status=502)
-
-        row_exists = bool(get_resp.json())
-        payload = {'original_resume_status': new_status}
-
-        if row_exists:
-            resp = _session.patch(
-                f'{settings.SUPABASE_URL}/rest/v1/user_info',
-                params={'email': f'eq.{email}'},
-                json=payload,
-                headers={**_supabase_headers(), 'Prefer': 'return=minimal'},
-                timeout=(5, 15),
-            )
-        else:
-            payload['email'] = email
-            resp = _session.post(
-                f'{settings.SUPABASE_URL}/rest/v1/user_info',
-                json=payload,
-                headers={**_supabase_headers(), 'Prefer': 'return=minimal'},
-                timeout=(5, 15),
-            )
-
-        if not resp.ok:
-            logger.error('Supabase set_resume_status error %s for %s: %s', resp.status_code, email, resp.text)
-            return JsonResponse({'error': f'Supabase {resp.status_code}'}, status=502)
-
-        return JsonResponse({'ok': True})
-
-    except requests.exceptions.Timeout:
-        logger.error('Supabase set_resume_status timed out for %s', email)
-        return JsonResponse({'error': 'timeout'}, status=504)
-    except requests.exceptions.ConnectionError as exc:
-        logger.error('Supabase set_resume_status connection error for %s: %s', email, exc)
-        return JsonResponse({'error': 'connection_error'}, status=502)
-    except requests.RequestException as exc:
-        logger.error('set_resume_status failed for %s: %s', email, exc)
-        return JsonResponse({'error': str(exc)}, status=502)
-
-@login_required
 @require_http_methods(['GET'])
 def api_balance_get(request):
-    """Fetch only the Balance column for the logged-in user."""
-    email = request.user.email
+    """Available credit excludes holds; the RPC also expires overdue holds."""
+    from .views_mentor import _profile_id
+    from .services.workflow_billing import wallet, WalletUnavailable, WalletRejected
     try:
-        resp = _session.get(
-            f'{settings.SUPABASE_URL}/rest/v1/user_info',
-            params={
-                'email':  f'eq.{email}',
-                'select': 'Balance',
-                'limit':  1,
-            },
-            headers=_supabase_headers(),
-            timeout=(5, 8),
-        )
-        if not resp.ok:
-            logger.error('Supabase balance GET error %s: %s', resp.status_code, resp.text)
-            return JsonResponse({'error': f'Supabase {resp.status_code}'}, status=502)
-        rows = resp.json()
-        return JsonResponse({'balance': rows[0].get('Balance', 0) if rows else 0})
-    except requests.exceptions.Timeout:
-        logger.error('Supabase balance GET timed out for %s', email)
-        return JsonResponse({'error': 'timeout'}, status=504)
-    except requests.exceptions.ConnectionError as e:
-        logger.error('Supabase balance GET connection error for %s: %s', email, e)
-        return JsonResponse({'error': 'connection_error'}, status=502)
-    except requests.RequestException as e:
-        logger.error('balance GET failed for %s: %s', email, e)
-        return JsonResponse({'error': str(e)}, status=502)
+        value = wallet(_profile_id(request.user),'balance')
+        response = JsonResponse({'balance': str(Decimal(value['available_cents'])/100), **value})
+        response['Cache-Control'] = 'no-store'
+        return response
+    except (requests.RequestException, ValueError, WalletUnavailable, WalletRejected):
+        return JsonResponse({'error':'Your wallet is temporarily unavailable. Please try again.'},status=503)
 
 
 @login_required
@@ -1076,69 +885,30 @@ def api_job_document_revision_notice_ack(
 @login_required
 @require_POST
 def api_job_unlock(request):
-    """
-    Unlock a processed job — sets paid = 1 on the user's jobs_processed row.
-
-    Accepts { "id": <jobs_processed primary key> }.
-    Mirrors the jobs view lookup: tries the Django user id first, then falls
-    back to the user_info row id (the two user_id values used in Supabase).
-    """
+    """Legacy unlock remains free; request-paid cards are unlocked by completion."""
+    from .views_mentor import _profile_id
     try:
-        body = json.loads(request.body)
-    except json.JSONDecodeError:
-        return JsonResponse({'error': 'Invalid JSON'}, status=400)
-
-    job_id = body.get('id')
-    if job_id is None or str(job_id).strip() == '':
-        return JsonResponse({'error': 'id is required'}, status=400)
-
-    def patch_paid(uid):
-        return _session.patch(
-            f'{settings.SUPABASE_URL}/rest/v1/jobs_processed',
-            params={'id': f'eq.{job_id}', 'user_id': f'eq.{uid}'},
-            json={'paid': 1},
-            headers={**_supabase_headers(), 'Prefer': 'return=representation'},
-            timeout=(5, 15),
-        )
-
-    user_id = request.user.id
-    email = request.user.email
-
-    try:
-        resp = patch_paid(user_id)
-        if not resp.ok:
-            logger.error('Supabase unlock error %s for user %s: %s', resp.status_code, user_id, resp.text)
-            return JsonResponse({'error': f'Supabase {resp.status_code}', 'detail': resp.text}, status=502)
-
-        if not resp.json():
-            # Fallback: jobs may be keyed by the user_info row id (see jobs view)
-            info_resp = _session.get(
-                f'{settings.SUPABASE_URL}/rest/v1/user_info',
-                params={'email': f'eq.{email}', 'select': 'id', 'limit': 1},
-                headers=_supabase_headers(),
-                timeout=(5, 10),
-            )
-            if info_resp.ok and info_resp.json():
-                user_info_id = info_resp.json()[0].get('id')
-                resp = patch_paid(user_info_id)
-                if not resp.ok:
-                    logger.error('Supabase unlock error %s for user_info %s: %s', resp.status_code, user_info_id, resp.text)
-                    return JsonResponse({'error': f'Supabase {resp.status_code}', 'detail': resp.text}, status=502)
-
-            if not resp.json():
-                return JsonResponse({'error': 'job not found'}, status=404)
-
-        return JsonResponse({'ok': True})
-
-    except requests.exceptions.Timeout:
-        logger.error('Supabase unlock timed out for user %s', user_id)
-        return JsonResponse({'error': 'timeout'}, status=504)
-    except requests.exceptions.ConnectionError as exc:
-        logger.error('Supabase unlock connection error for user %s: %s', user_id, exc)
-        return JsonResponse({'error': 'connection_error'}, status=502)
-    except requests.RequestException as exc:
-        logger.error('job unlock failed for user %s: %s', user_id, exc)
-        return JsonResponse({'error': str(exc)}, status=502)
+        job_id = json.loads(request.body)['id']
+        owner = _profile_id(request.user)
+        params = {'id':f'eq.{job_id}','user_id':f'eq.{owner}'}
+        response = _session.get(settings.SUPABASE_URL.rstrip('/')+'/rest/v1/jobs_processed',
+            params={**params,'select':'id,paid,request_id','limit':1},headers=_supabase_headers(),timeout=(3,8))
+        response.raise_for_status()
+        rows = response.json()
+        if not rows:
+            return JsonResponse({'error':'Job not found.'},status=404)
+        if rows[0].get('paid') == 1:
+            return JsonResponse({'ok':True})
+        if rows[0].get('request_id'):
+            return JsonResponse({'error':'The application documents are still processing. Please check this request’s status.'},status=409)
+        response = _session.patch(settings.SUPABASE_URL.rstrip('/')+'/rest/v1/jobs_processed',params=params,
+            json={'paid':1},headers=_supabase_headers(),timeout=(3,8))
+        response.raise_for_status()
+        return JsonResponse({'ok':True})
+    except (ValueError,KeyError,TypeError):
+        return JsonResponse({'error':'Invalid job reference.'},status=400)
+    except requests.RequestException:
+        return JsonResponse({'error':'Your job could not be unlocked. Please try again.'},status=503)
 
 
 @login_required

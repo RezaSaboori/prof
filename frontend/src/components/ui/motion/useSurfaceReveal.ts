@@ -3,10 +3,12 @@ import { dialogResizeDuration, motionEasing } from "./motionPresets";
 import { useReducedMotionPreference } from "./useReducedMotionPreference";
 
 export function useSurfaceReveal({
+  enabled,
   resize,
   pending,
   contentKey,
 }: {
+  enabled: boolean;
   resize: boolean;
   pending: boolean;
   contentKey?: Key;
@@ -23,6 +25,7 @@ export function useSurfaceReveal({
   }, [contentKey, pending]);
 
   useLayoutEffect(() => {
+    if (!enabled) return;
     const frame = frameRef.current;
     const content = contentRef.current;
     if (!frame || !content) return;
@@ -168,7 +171,7 @@ export function useSurfaceReveal({
       frame.style.removeProperty("block-size");
       update.current = undefined;
     };
-  }, [reducedMotion, resize]);
+  }, [enabled, reducedMotion, resize]);
 
   return { frameRef, contentRef };
 }

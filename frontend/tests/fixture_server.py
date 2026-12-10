@@ -20,14 +20,14 @@ PROFILE = {'name': 'Jane Doe', 'phone': '+1 555 0100', 'linkedin': 'https://link
 JOBS = [{'id': 42, 'title': 'Senior Software Engineer', 'company': 'Example Company', 'location': 'Remote', 'score': 95, 'paid': 1, 'is_available': True, 'salary': '$180,000–$220,000', 'date_posted_display': 'Today', 'date_posted_sort': '2026-12-01', 'qualifications_title': 'The opportunity', 'qualifications_text': 'Build useful software with a thoughtful team.', 'score_analysis': '## Strong match\nYour Python experience aligns with the role.', 'resume': '# Jane Doe\nSoftware engineer.', 'cover_letter': 'Dear hiring team,\nI would love to join your team.'}, {'id': 43, 'title': 'Platform Engineer', 'company': 'Another Company', 'location': 'London', 'score': 88, 'paid': 0, 'is_available': True, 'salary': '$160,000', 'qualifications_text': 'Reliable systems.'}]
 RUN = {'status': 'idle'}
 DOCUMENTS = {}
-RESUME_STATUS = 3
 INITIAL_PROFILE = json.loads(json.dumps(PROFILE))
 INITIAL_JOBS = json.loads(json.dumps(JOBS))
 
 class FixturePin:
     def __init__(self, get_response): self.get_response = get_response
     def __call__(self, request):
-        request.session['site_pin_verified'] = request.COOKIES.get('prof_fixture_pin') == '1'
+        if request.COOKIES.get('prof_fixture_pin') == '1':
+            request.session['site_pin_verified'] = True
         return self.get_response(request)
 
 class FixtureUser:
@@ -39,11 +39,11 @@ class FixtureUser:
 
 @csrf_protect
 def fixture_api(request, rest):
-    global RUN, RESUME_STATUS
+    global RUN
     if rest == 'fixture/reset/':
         PROFILE.clear(); PROFILE.update(json.loads(json.dumps(INITIAL_PROFILE)))
         JOBS[:] = json.loads(json.dumps(INITIAL_JOBS))
-        DOCUMENTS.clear(); RUN = {'status': 'idle'}; RESUME_STATUS = 3
+        DOCUMENTS.clear(); RUN = {'status': 'idle'}
         return JsonResponse({'ok': True})
     body = json.loads(request.body or '{}') if request.content_type == 'application/json' else {}
     if rest == 'jobs/': return JsonResponse({'jobs': JOBS})
@@ -51,11 +51,14 @@ def fixture_api(request, rest):
     if rest == 'user-info/save/': PROFILE.update(body); return JsonResponse({'ok': True})
     if rest == 'balance/': return JsonResponse({'balance': '25.00'})
     if rest == 'stripe/checkout/': return JsonResponse({'error': 'Fixture payment unavailable.'}, status=503)
-    if rest == 'resume-status/': return JsonResponse({'original_resume_status': RESUME_STATUS})
-    if rest == 'resume-status/set/': RESUME_STATUS = body['original_resume_status']; return JsonResponse({'ok': True})
-    if rest == 'upload-resume/': return JsonResponse({'status': 'ok'})
+    if rest == 'resume/': return JsonResponse({
+        'resume_analysis': True, 'resume_confirmation': True, 'phase': 'review',
+        'draft': None, 'error': '', 'retry_id': None, 'notice_pending': False,
+    })
     if rest == 'company-logo/': return JsonResponse({'url': ''})
     if rest == 'mentor/status/': return JsonResponse({'run': RUN})
+    if rest == 'mentor/quote/': return JsonResponse({'required_cents':int(request.GET.get('quantity',1))*(100 if request.GET.get('mode')=='take' else 200),'unit_cents':200,'available_cents':2500,'affordable':True,'processing_available':True})
+    if rest == 'mentor/stop-preview/': return JsonResponse({'run':RUN,'preview':{'reserved_cents':400,'completed_cents':200}})
     if rest in ('mentor/start/', 'jobs/custom/start/'):
         RUN = {'id': 'fixture-run', 'status': 'running', 'mode': 'custom' if rest.startswith('jobs') else 'mentor', 'input_url': body.get('input', ''), 'message': 'Seeking the right jobs for you.', 'acknowledged': False}
         return JsonResponse({'success': True, 'run': RUN})
@@ -72,19 +75,35 @@ def fixture_api(request, rest):
         if key not in DOCUMENTS:
             DOCUMENTS[key] = {'job_id': job_id, 'field': field, 'saved_value': job.get(field, ''), 'saved_revision_id': 1, 'latest_revision_id': 1, 'open_revision_id': 1, 'latest_status': 'ready', 'latest_dismissed': False, 'processing': False, 'revisions': [{'id': 1, 'version': 1, 'content': job.get(field, ''), 'metadata': {'status': 'ready'}}]}
         state = DOCUMENTS[key]
-        if rest.endswith('save/'):
-            state['saved_value'] = body['value']; state['saved_revision_id'] = body.get('current_revision_id') or 1
-            job[field] = body['value']
-        elif rest.endswith('/revision/'):
-            rid = len(state['revisions']) + 1
-            state['revisions'].append({'id': rid, 'version': rid, 'content': body['current_value'] + '\nRevised for this role.', 'metadata': {'status': 'ready'}})
-            state['latest_revision_id'] = state['open_revision_id'] = rid
+        if rest.endswith('save/') or rest.endswith('/revision/'):
+            history = state['revisions']
+            selected = next(row for row in history if str(row['id']) == str(body.get('current_revision_id') or history[-1]['id']))
+            next_id = max(row['id'] for row in history) + 1
+            value = body.get('value', body.get('current_value', ''))
+            if value != selected['content']:
+                history[:] = [row for row in history if row['version'] <= selected['version']]
+                selected = {'id': next_id, 'version': selected['version'] + 1, 'content': value, 'metadata': {'status': 'ready'}}
+                history.append(selected)
+                next_id += 1
+            if rest.endswith('save/'):
+                state.update(saved_value=value, saved_revision_id=selected['id'], open_revision_id=selected['id'],
+                             latest_revision_id=history[-1]['id'], latest_dismissed=selected != history[-1])
+                job[field] = value
+            else:
+                history[:] = [row for row in history if row['version'] <= selected['version']]
+                history.append({'id': next_id, 'version': selected['version'] + 1, 'content': value + '\nRevised for this role.', 'metadata': {'status': 'ready'}})
+                state.update(latest_revision_id=next_id, open_revision_id=next_id, latest_dismissed=False)
         elif rest.endswith('/dismiss/'):
             state['open_revision_id'] = state['saved_revision_id']; state['latest_dismissed'] = True
+        elif rest.endswith('/notice/ack/'):
+            state.pop('revision_error', None); state.pop('revision_error_revision_id', None)
         return JsonResponse({'ok': True, **state})
     return JsonResponse({'success': True})
 
 if __name__ == '__main__':
+    # Fixtures must never start a worker against the developer's real database.
+    settings.WORKFLOW_WORKER_AUTOSTART = False
+    settings.SITE_PIN = '2468'
     settings.SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
     settings.MIDDLEWARE.insert(settings.MIDDLEWARE.index('apps.core.middleware.SitePinMiddleware'), '__main__.FixturePin')
     settings.MIDDLEWARE.insert(settings.MIDDLEWARE.index('apps.core.middleware.FrontendApiMiddleware'), '__main__.FixtureUser')

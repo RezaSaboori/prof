@@ -1,0 +1,59 @@
+.ui-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.ui-card-header__start {
+  flex: 1;
+  min-inline-size: 0;
+}
+.ui-card-header__end {
+  margin-inline-start: auto;
+  min-inline-size: 0;
+}
+.ui-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+.ui-card-emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  inline-size: var(--button-height-compact);
+  block-size: var(--button-height-compact);
+  border-radius: var(--border-radius-pill);
+  font-size: var(--button-height-compact);
+  line-height: 1;
+}
+/* glass-layout-clip: Keep the full-size decorative glyph inside the circular glass face. */
+.ui-card-emoji__glyph {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: inherit;
+  overflow: clip;
+}
+.ui-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--card-footer-gap);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.ui-fluent-emoji {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+.ui-card-footer > * {
+  flex: 1 1 max-content;
+  min-inline-size: 0;
+}

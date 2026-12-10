@@ -34,6 +34,7 @@
 }
 
 .ui-toast__surface.glass {
+  --container-radius: var(--border-radius-pill);
   flex-direction: row;
   gap: var(--spacing-sm);
   padding: var(--spacing-sm);
@@ -44,23 +45,31 @@
   font-size: var(--font-size-sm);
 }
 
+.ui-toast__surface.glass[data-multiline] {
+  --container-radius: var(--border-radius-2xl);
+}
+
 .ui-toast:not([aria-hidden="true"]) .ui-toast__surface {
   pointer-events: auto;
 }
 .ui-toast__surface p {
+  line-height: var(--line-height-normal);
   flex: 1;
   min-inline-size: 0;
   overflow-wrap: anywhere;
   text-align: start;
 }
 .ui-toast__icon {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-  flex: none;
+  inline-size: calc(var(--button-height-compact) - var(--spacing-xs));
+  block-size: calc(var(--button-height-compact) - var(--spacing-xs));
   color: var(--color-green);
 }
 .ui-toast__surface[data-tone="error"] .ui-toast__icon {
   color: var(--color-red);
+}
+
+.ui-toast__close.ui-glass-icon-button {
+  --glass-icon-button-surface-size: var(--button-height-compact);
 }
 
 @media (max-width: 960px) {

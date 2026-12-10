@@ -26,21 +26,27 @@
 }
 
 /* The shared indicator follows the selected tab inside the rail. */
-/* glass-layout-clip: Scroll a horizontal control rail when its tabs exceed the available width. */
 .ui-glass-tabs {
   display: block;
   flex: none;
   max-inline-size: 100%;
-  overflow-x: auto;
+  overflow: visible;
   inline-size: fit-content;
   border-radius: var(--border-radius-pill);
 }
-.ui-glass-tabs__placeholder {
-  display: none;
+/* glass-layout-clip: Keep offscreen tabs reachable on narrow rails. */
+.ui-glass-tabs[data-scroll-needed] {
+  overflow-x: auto;
 }
 .ui-glass-tabs__list {
   background: transparent;
   block-size: auto;
+}
+.ui-glass-tabs--swipe {
+  touch-action: pan-y pinch-zoom;
+}
+.ui-glass-tabs--swipe .ui-glass-tabs__list {
+  overflow: visible;
 }
 .ui-glass-tabs__list--animated::after {
   transition-timing-function: var(--motion-easing-settle);
@@ -59,9 +65,33 @@
   width: 100%;
 }
 
-@media (max-width: 960px) {
-  .ui-glass-tabs__tab:focus-visible {
-    outline: var(--border-width-normal) solid var(--color-blue);
-    outline-offset: calc(-1 * var(--border-width-normal));
-  }
+.ui-glass-tabs__tab:focus-visible {
+  outline: var(--border-width-normal) solid var(--color-blue);
+  outline-offset: calc(-1 * var(--border-width-normal));
+}
+
+.ui-glass-tabs__panel:focus-visible {
+  outline: revert;
+}
+
+/* Both variants keep the selection face equally inset on all four sides. */
+.ui-glass-tabs .ui-glass-tabs__list {
+  --tab-rail-inset: var(--spacing-xs);
+  padding: var(--tab-rail-inset);
+  gap: var(--tab-rail-inset);
+}
+.ui-glass-tabs .ui-glass-tabs__tab {
+  min-block-size: var(--button-height-compact);
+  min-inline-size: 0;
+  block-size: var(--button-height-compact);
+  line-height: calc(var(--spacing-md) + 2 * var(--spacing-xs));
+  padding-block: var(--spacing-xs);
+  padding-inline: calc(3 * var(--spacing-xs));
+}
+.ui-tab-rail--cards .ui-glass-tabs__tab {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: calc(var(--spacing-md) + var(--spacing-xs));
+  padding-block: calc(var(--spacing-xs) + var(--spacing-xs) / 2);
+  padding-inline: var(--spacing-md);
 }

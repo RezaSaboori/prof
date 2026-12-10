@@ -1,0 +1,29 @@
+.ui-dialog.prof-sign-in-dialog.glass-transparent {
+  --glass-surface-tint: color-mix(in srgb, var(--color-gray1) 44%, transparent);
+}
+
+.prof-sign-in-body {
+  display: grid;
+  gap: var(--spacing-lg);
+  padding-block-end: var(--spacing-lg);
+}
+
+.prof-sign-in-form {
+  display: grid;
+  gap: var(--spacing-xs);
+}
+
+.prof-auth-remember {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-sm);
+  min-block-size: var(--spacing-xl);
+  font-size: var(--font-size-control-sm);
+  cursor: pointer;
+}
+
+.prof-auth-remember input {
+  appearance: auto;
+  accent-color: var(--color-blue);
+}

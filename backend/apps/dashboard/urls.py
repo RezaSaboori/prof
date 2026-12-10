@@ -1,6 +1,7 @@
 from django.urls import path
 from . import views
-from .views_mentor import start_mentor, start_custom, mentor_status, mentor_acknowledge, mentor_stop
+from .views_resume import onboarding
+from .views_mentor import start_mentor, start_custom, mentor_status, mentor_acknowledge, mentor_stop, mentor_quote, mentor_stop_preview
 from .views_payments import (
     create_balance_checkout_session_view,
     stripe_webhook,
@@ -18,6 +19,8 @@ urlpatterns = [
     path('api/mentor/status/', mentor_status, name='mentor_status'),
     path('api/mentor/acknowledge/', mentor_acknowledge, name='mentor_acknowledge'),
     path('api/mentor/stop/', mentor_stop, name='mentor_stop'),
+    path('api/mentor/stop-preview/', mentor_stop_preview, name='mentor_stop_preview'),
+    path('api/mentor/quote/', mentor_quote, name='mentor_quote'),
     path('', views.index, name='index'),
     path('infos/', views.infos, name='infos'),
     path('jobs/', views.jobs, name='jobs'),
@@ -38,9 +41,11 @@ urlpatterns = [
     path('webhook/resume-uploaded/',     webhook_resume_uploaded,      name='webhook_resume_uploaded'),
     path('webhook/information-confirmed/', webhook_information_confirmed, name='webhook_information_confirmed'),
 
-    path('api/upload-resume/',    views.api_upload_resume,    name='api_upload_resume'),
-    path('api/resume-status/',    views.api_resume_status,    name='api_resume_status'),
-    path('api/resume-status/set/', views.api_set_resume_status, name='api_set_resume_status'),
+    path('api/resume/', onboarding, name='resume_onboarding'),
+    path('api/resume/draft/', onboarding, {'action': 'draft'}, name='resume_draft'),
+    path('api/resume/send/', onboarding, {'action': 'send'}, name='resume_send'),
+    path('api/resume/cancel/', onboarding, {'action': 'cancel'}, name='resume_cancel'),
+    path('api/resume/notice/', onboarding, {'action': 'notice'}, name='resume_notice'),
 
     path('api/balance/',          views.api_balance_get,      name='api_balance_get'),
     path(

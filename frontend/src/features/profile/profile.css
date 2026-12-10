@@ -1,4 +1,4 @@
-.profile-form {
+.profile-form > fieldset {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-xl);

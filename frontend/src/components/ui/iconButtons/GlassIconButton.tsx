@@ -22,6 +22,10 @@ const actions = {
     surface: "red-glass",
     path: "M4 7h16m-1 0-.9 12.1A2 2 0 0 1 16.1 21H7.9a2 2 0 0 1-2-1.9L5 7m5 4v6m4-6v6m1-10V4a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v3",
   },
+  edit: {
+    surface: "glass",
+    path: "m14 5 5 5M4 20l5-1L20 8a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z",
+  },
   minimize: { surface: "orange-glass", path: "M5 12h14" },
   expand: {
     surface: "green-glass",

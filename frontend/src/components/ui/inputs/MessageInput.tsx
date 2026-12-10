@@ -1,17 +1,21 @@
-import { forwardRef, type ComponentPropsWithoutRef } from "react";
-import "../inputs.css";
+import {
+  forwardRef,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+} from "react";
+import { InputShell } from "./InputShell";
 
 export const MessageInput = forwardRef<
   HTMLTextAreaElement,
-  ComponentPropsWithoutRef<"textarea">
->(function MessageInput({ className = "", ...props }, ref) {
+  ComponentPropsWithoutRef<"textarea"> & { trailingAction?: ReactNode }
+>(function MessageInput({ className = "", trailingAction, ...props }, ref) {
   return (
-    <span className="ui-input-shell ui-input-shell--grow">
+    <InputShell grow trailingAction={trailingAction}>
       <textarea
         {...props}
         ref={ref}
         className={`ui-input-field ui-input-field--textarea ${className}`}
       />
-    </span>
+    </InputShell>
   );
 });

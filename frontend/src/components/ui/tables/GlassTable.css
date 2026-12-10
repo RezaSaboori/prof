@@ -33,8 +33,9 @@
 }
 /* glass-layout-clip: Keep the table sticky header inside its two-axis scrollport. */
 .audit-panel__body {
+  --container-scroll-clearance: var(--spacing-2xl);
+  --container-scroll-content-limit: min(64vh, 36rem);
   overflow: auto;
-  max-block-size: min(64vh, 36rem);
 }
 .audit-panel__body:focus-visible {
   outline: var(--border-width-thin) solid var(--color-blue);
@@ -87,7 +88,9 @@
 }
 .audit-table thead {
   position: sticky;
-  inset-block-start: var(--spacing-xs);
+  inset-block-start: calc(
+    var(--container-scroll-block-clearance) + var(--spacing-xs)
+  );
   z-index: 1;
 }
 .audit-table th {

@@ -1,34 +1,41 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage, post } from "@/lib/api";
-import { useResource } from "@/lib/useResource";
 import { emptyProfile, type Profile } from "./types";
-export function useProfile() {
+import {
+  isResumeProcessing,
+  type ResumeOnboarding,
+} from "../dashboard/useResumeOnboarding";
+export function useProfile(resume: ResumeOnboarding) {
   const [value, setValue] = useState<Profile>(emptyProfile),
     [saved, setSaved] = useState<Profile>(emptyProfile),
     [loaded, setLoaded] = useState(false),
+    [loadFailed, setLoadFailed] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
-  const status = useResource<{ original_resume_status: number }>(
-      "/dashboard/api/resume-status/",
-      5000,
-    ),
-    controller = useRef<AbortController>(),
+  const controller = useRef<AbortController>(),
     lock = useRef(false);
   const dirty = JSON.stringify(value) !== JSON.stringify(saved);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
-  const load = useCallback(async () => {
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
+  const analysisReady = resume.resource.data?.resume_analysis;
+  const needsConfirmation = Boolean(
+    analysisReady && !resume.resource.data?.resume_confirmation,
+  );
+  const [analysisLoaded, setAnalysisLoaded] = useState(false);
+  const load = useCallback(async (forReview = false) => {
     controller.current?.abort();
     const request = new AbortController();
     controller.current = request;
-    setError("");
+    setLoadFailed(false);
     try {
       const personal = await api<Partial<Profile>>(
         "/dashboard/api/user-info/personal/",
         { signal: request.signal },
       );
-      if (!request.signal.aborted && !dirtyRef.current) {
+      if (!request.signal.aborted && !dirtyRef.current && !forReview) {
         setValue((v) => ({ ...v, ...personal }));
         setSaved((v) => ({ ...v, ...personal }));
       }
@@ -44,78 +51,79 @@ export function useProfile() {
           ]),
         ),
       } as Profile;
-      if (!request.signal.aborted && !dirtyRef.current) {
-        setValue(profile);
+      if (!request.signal.aborted && (forReview || !dirtyRef.current)) {
+        const baseline = savedRef.current;
+        setValue((current) =>
+          forReview
+            ? {
+                ...profile,
+                ...Object.fromEntries(
+                  (Object.keys(baseline) as (keyof Profile)[])
+                    .filter(
+                      (key) =>
+                        JSON.stringify(current[key]) !==
+                        JSON.stringify(baseline[key]),
+                    )
+                    .map((key) => [key, current[key]]),
+                ),
+              }
+            : profile,
+        );
         setSaved(profile);
         setLoaded(true);
+        if (forReview) setAnalysisLoaded(true);
       }
-    } catch (e) {
-      if (!request.signal.aborted) setError(errorMessage(e));
+    } catch {
+      if (!request.signal.aborted) setLoadFailed(true);
     }
   }, []);
   useEffect(() => {
     void load();
     return () => controller.current?.abort();
   }, [load]);
-  const lastStatus = useRef<number>();
+  const resumeProcessing = isResumeProcessing(resume.resource.data);
   useEffect(() => {
-    const next = status.data?.original_resume_status;
-    if (
-      next === 3 &&
-      lastStatus.current !== undefined &&
-      lastStatus.current !== 3 &&
-      !dirty
-    )
-      void load();
-    lastStatus.current = next;
-  }, [status.data, dirty, load]);
+    if (needsConfirmation && !analysisLoaded) void load(true);
+  }, [needsConfirmation, analysisLoaded, load]);
   const save = async () => {
-    if (lock.current || !loaded) return;
+    if (lock.current || !loaded || (needsConfirmation && !analysisLoaded))
+      return;
     lock.current = true;
     setBusy(true);
     setError("");
     setNotice("");
-    let profileSaved = false;
     try {
-      await post("/dashboard/api/user-info/save/", value);
-      profileSaved = true;
+      await post(
+        "/dashboard/api/user-info/save/",
+        needsConfirmation ? { ...value, confirm_resume: true } : value,
+      );
       setSaved(value);
-      if (status.data?.original_resume_status === 3)
-        await post("/dashboard/api/resume-status/set/", {
-          original_resume_status: 4,
-        });
-      const result = await post<{ success: boolean }>(
-        "/dashboard/webhook/information-confirmed/",
-        {},
+      setNotice(
+        needsConfirmation
+          ? "Your information is confirmed."
+          : "Your information has been saved.",
       );
-      if (!result.success)
-        throw new Error(
-          "Your information was saved, but processing could not be confirmed. Contact support before resubmitting.",
-        );
-      setNotice("Your information has been saved.");
-      void status.reload();
+      void resume.resource.reload();
     } catch (e) {
-      setError(
-        (profileSaved
-          ? "Your information was saved, but follow-up processing could not be confirmed. Contact support before resubmitting. "
-          : "") + errorMessage(e),
-      );
+      setError(errorMessage(e));
     } finally {
       lock.current = false;
       setBusy(false);
     }
   };
   return {
+    needsConfirmation,
+    analysisLoaded,
+    resumeProcessing,
     value,
     setValue,
     saved,
     loaded,
+    loadFailed,
     error,
     busy,
     notice,
     dirty,
     save,
-    load,
-    status,
   };
 }

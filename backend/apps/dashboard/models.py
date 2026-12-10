@@ -12,19 +12,69 @@ class MentorRun(models.Model):
     mode = models.CharField(max_length=10, default='mentor', choices=[('mentor', 'Mentor'), ('search', 'Search'), ('custom', 'Custom')])
     input_url = models.URLField(max_length=2048, blank=True)
     status = models.CharField(max_length=20, default='starting')
+    outcome = models.CharField(max_length=20, blank=True)
     execution_id = models.CharField(max_length=100, blank=True)
     message = models.TextField(blank=True)
     supabase_saved = models.BooleanField(null=True)
     acknowledged = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=timezone.now)
     checked_at = models.DateTimeField(null=True)
+    # Presentation acknowledgement never releases an operational or financial lock.
+    presentation_reset = models.BooleanField(default=False)
+    cancellation_attempt = models.UUIDField(null=True)
+    cancellation_error = models.CharField(max_length=40, blank=True)
+    cancellation_notice_ack = models.UUIDField(null=True)
+    settlement_state = models.CharField(max_length=20, default='legacy')
+    unit_price_cents = models.PositiveIntegerField(default=0)
+    reserved_cents = models.PositiveBigIntegerField(default=0)
+    captured_cents = models.PositiveBigIntegerField(default=0)
+    released_cents = models.PositiveBigIntegerField(default=0)
+    result_ids = models.JSONField(default=list)
+    expires_at = models.DateTimeField(null=True)
+    dispatch_attempted_at = models.DateTimeField(null=True)
+    lease_until = models.DateTimeField(null=True)
 
     class Meta:
         ordering = ['-created_at']
         constraints = [models.UniqueConstraint(
-            fields=['user'], condition=models.Q(status__in=['starting', 'running', 'unknown']),
+            fields=['user'], condition=models.Q(status__in=['starting', 'running', 'unknown', 'settling']),
             name='one_active_mentor_run_per_user',
-        )]
+        ), models.UniqueConstraint(fields=['execution_id'], condition=~models.Q(execution_id=''),
+                                   name='one_request_per_execution')]
+
+
+class WorkflowWorkerState(models.Model):
+    name = models.CharField(max_length=32, primary_key=True)
+    heartbeat_at = models.DateTimeField(default=timezone.now)
+
+
+class EventDelivery(models.Model):
+    """Local delivery queue for the single Supabase diagnostic events table."""
+    event_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    payload = models.JSONField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+
+class ResumeOnboarding(models.Model):
+    """Durable draft, dispatch state, and completion notice for one account."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    phase = models.CharField(max_length=16, default='idle', db_index=True)
+    source = models.CharField(max_length=8, blank=True)
+    filename = models.CharField(max_length=255, blank=True)
+    file_size = models.PositiveIntegerField(null=True)
+    content = models.TextField(blank=True)
+    draft_id = models.UUIDField(null=True)
+    cancelled_submission_id = models.UUIDField(null=True)
+    profile_id = models.BigIntegerField(null=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    analysis_event_id = models.UUIDField(null=True, unique=True)
+    next_check_at = models.DateTimeField(null=True, db_index=True)
+    terminal_seen_at = models.DateTimeField(null=True)
+    lease_until = models.DateTimeField(null=True)
+    error = models.CharField(max_length=32, blank=True)
+    confirmed_at = models.DateTimeField(null=True)
+    notice_seen_at = models.DateTimeField(null=True)
 
 
 class CompanyLogo(models.Model):

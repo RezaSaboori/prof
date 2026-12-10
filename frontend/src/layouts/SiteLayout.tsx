@@ -11,6 +11,7 @@ import { useNavigationFade } from "@/components/ui/motion/useNavigationFade";
 import { Dialog } from "@/components/ui/Dialog";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { GlassLink } from "@/components/ui/GlassLink";
+import { PinDialog, SignInDialog } from "@/features/auth";
 import "./layout.css";
 
 const DashboardWorkspace = lazy(
@@ -18,6 +19,11 @@ const DashboardWorkspace = lazy(
 );
 const profLogo = new URL(`${import.meta.env.BASE_URL}prof.svg`, import.meta.url)
   .href;
+const landingLinks = [
+  { id: "problem", label: "Why Prof" },
+  { id: "solution", label: "How it works" },
+  { id: "pricing", label: "Pricing" },
+];
 
 export function Brand({ textOnly = false }: { textOnly?: boolean }) {
   return (
@@ -29,17 +35,25 @@ export function Brand({ textOnly = false }: { textOnly?: boolean }) {
 }
 export function SiteLayout() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   return (
     <HeroUIProvider locale="en-US" navigate={navigate}>
       <ToastProvider>
-        <Layout />
+        {pathname === bootstrap.urls.pin ? <PinDialog /> : <Layout />}
       </ToastProvider>
     </HeroUIProvider>
   );
 }
 function Layout() {
+  const navigate = useNavigate();
   const { pathname, hash, state } = useLocation(),
     dashboard = pathname.startsWith("/dashboard/");
+  const loginPage = pathname === bootstrap.urls.login;
+  const [signInOpen, setSignInOpen] = useState(false);
+  const showSignIn = !bootstrap.authenticated && (loginPage || signInOpen);
+  const landingSection = state?.landingSection;
+  const header = useRef<HTMLElement>(null);
+  const [activeSection, setActiveSection] = useState<string>();
   const [dashboardTab, setDashboardTab] = useState("home");
   useEffect(() => {
     if (state?.dashboardTab) setDashboardTab(state.dashboardTab);
@@ -60,21 +74,44 @@ function Layout() {
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
+    if (pathname !== "/") return;
+    const update = () => {
+      const readingLine =
+        (header.current?.getBoundingClientRect().bottom ?? 0) + 1;
+      const current = landingLinks.find(({ id }) => {
+        const bounds = document.getElementById(id)?.getBoundingClientRect();
+        return (
+          bounds && bounds.top <= readingLine && bounds.bottom > readingLine
+        );
+      });
+      setActiveSection(current?.id);
+    };
+    const observer = new ResizeObserver(update);
+    if (fade.current) observer.observe(fade.current);
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [fade, pathname]);
+  useEffect(() => {
     if (hash)
       requestAnimationFrame(() =>
         document.getElementById(hash.slice(1))?.scrollIntoView(),
       );
-    else window.scrollTo(0, 0);
+    else if (!landingSection) window.scrollTo(0, 0);
     const titles: Record<string, string> = {
       "/": "Prof - Your Autonomous Career Agent",
       "/dashboard/": "Dashboard – Prof",
       "/dashboard/infos/": "Information – Prof",
       "/dashboard/jobs/": "Jobs – Prof",
-      "/pin/": "Access – Prof",
-      "/auth/login/": "Sign in – Prof",
+      "/auth/login/": "Sign In – Prof",
     };
     document.title = titles[pathname] || "Prof";
-  }, [pathname, hash]);
+  }, [pathname, hash, landingSection]);
   return (
     <div className={`prof-app${dashboard ? " prof-app--dashboard" : ""}`}>
       {dashboard ? (
@@ -103,7 +140,10 @@ function Layout() {
           </div>
         </aside>
       ) : (
-        <header className="prof-header glass-transparent">
+        <header
+          ref={header}
+          className={`prof-header ${pathname === "/" && onHero ? "transparent_black_glass" : "glass-transparent"}`}
+        >
           <Brand textOnly />
           <GlassLink
             href="/"
@@ -114,21 +154,41 @@ function Layout() {
           >
             <img src={profLogo} alt="" />
           </GlassLink>
-          <div className="prof-header__links">
-            <a href="/#problem">Why Prof</a>
-            <a href="/#solution">How it works</a>
-            <a href="/#pricing">Pricing</a>
-          </div>
-          <GlassLink
-            transparent
-            inverse
-            className="prof-header__action"
-            href={
-              bootstrap.authenticated ? "/dashboard/" : bootstrap.urls.login
-            }
-          >
-            {bootstrap.authenticated ? "Dashboard" : "Sign in"}
-          </GlassLink>
+          <nav className="prof-header__links" aria-label="Landing page sections">
+            {landingLinks.map(({ id, label }) => (
+              <Link
+                key={id}
+                to="/"
+                replace={pathname === "/"}
+                state={{ landingSection: id }}
+                aria-current={
+                  pathname === "/" && activeSection === id ? "location" : undefined
+                }
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+          {bootstrap.authenticated ? (
+            <GlassLink
+              transparent
+              inverse
+              className="prof-header__action"
+              href="/dashboard/"
+            >
+              Dashboard
+            </GlassLink>
+          ) : (
+            <GlassButton
+              color="blackTransparent"
+              className="prof-header__action"
+              aria-haspopup="dialog"
+              aria-expanded={showSignIn}
+              onPress={() => setSignInOpen(true)}
+            >
+              Sign In
+            </GlassButton>
+          )}
         </header>
       )}
       <main id="main" ref={fade} className="prof-main" tabIndex={-1}>
@@ -136,28 +196,37 @@ function Layout() {
           <Suspense
             fallback={<div className="page-content">Opening dashboard�</div>}
           >
-            <DashboardWorkspace activeTab={dashboardTab} />
+            <DashboardWorkspace activeTab={dashboardTab} onSelectTab={setDashboardTab} />
           </Suspense>
         ) : (
           <Outlet />
         )}
       </main>
-      <footer className="prof-footer page-container">
-        <Surface as="div" variant="container_standard_6xl">
-          <Brand />
-          <p className="prof-footer__tagline">
-            Career Intelligence. Delivered Autonomously.
-          </p>
-          <p>
-            Prof is not a job board. It is not a resume builder. It is an
-            autonomous agent that works while you don’t.
-          </p>
-          <small>
-            © {new Date().getFullYear()} Prof. All rights reserved.
-          </small>
-        </Surface>
-      </footer>
+      {!dashboard && (
+        <footer className="prof-footer page-container">
+          <Surface as="div" variant="container_standard_6xl">
+            <Brand />
+            <p className="prof-footer__tagline">
+              Career Intelligence. Delivered Autonomously.
+            </p>
+            <p>
+              Prof is not a job board. It is not a resume builder. It is an
+              autonomous agent that works while you don’t.
+            </p>
+            <small>
+              © {new Date().getFullYear()} Prof. All rights reserved.
+            </small>
+          </Surface>
+        </footer>
+      )}
       <InitialMessages />
+      <SignInDialog
+        isOpen={showSignIn}
+        onClose={() => {
+          setSignInOpen(false);
+          if (loginPage) navigate("/", { replace: true });
+        }}
+      />
     </div>
   );
 }

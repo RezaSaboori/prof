@@ -1,3 +1,5 @@
+import { Tab } from "@heroui/react";
+import { TabRail } from "@/components/ui/TabRail";
 import { useState } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { GlassButton } from "@/components/ui/GlassButton";
@@ -64,6 +66,16 @@ export default function Showcase() {
             onPress={() => setPhase(phase === "saved" ? "ready" : "saved")}
           />
         </div>
+      </GlassCard>
+      <GlassCard heading={<h2>General tab rail</h2>}>
+        <TabRail aria-label="General tabs">
+          <Tab key="first" title="First">
+            <p>First panel</p>
+          </Tab>
+          <Tab key="second" title="Second">
+            <p>Second panel</p>
+          </Tab>
+        </TabRail>
       </GlassCard>
       <Dialog
         isOpen={open}

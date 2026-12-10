@@ -12,7 +12,7 @@
   min-inline-size: 0;
   min-block-size: 50svh;
 }
-.prof-header.glass-transparent {
+.prof-app > header.prof-header {
   position: fixed;
   z-index: 100;
   inset-block-start: max(var(--spacing-md), env(safe-area-inset-top));
@@ -44,14 +44,15 @@
 }
 .prof-header__links {
   display: flex;
-  gap: var(--spacing-lg);
+  gap: var(--spacing-xl);
+  font-size: var(--font-size-sm);
 }
 .prof-header__links a {
   color: inherit;
   text-decoration: none;
 }
-.prof-header-on-hero .prof-header {
-  color: var(--color-gray1);
+.prof-header__links a[aria-current="location"] {
+  color: var(--color-blue);
 }
 .prof-brand {
   display: inline-flex;
@@ -100,9 +101,6 @@
 .prof-footer small {
   letter-spacing: 0.08em;
 }
-.prof-app:not(.prof-app--dashboard) > .prof-main > .prof-auth {
-  padding-block-start: var(--spacing-5xl);
-}
 .prof-app--dashboard {
   --sidebar-width: 20rem;
   --sidebar-offset: calc(var(--sidebar-width) + 2 * var(--spacing-md));
@@ -110,13 +108,9 @@
 .prof-brand img {
   filter: brightness(0);
 }
-.prof-app--dashboard > :is(.prof-main, .prof-footer) {
+.prof-app--dashboard > .prof-main {
   margin-inline-start: var(--sidebar-offset);
   inline-size: calc(100% - var(--sidebar-offset));
-}
-/* Let the footer center within the available area beside the fixed sidebar. */
-.prof-app--dashboard > .prof-footer {
-  max-inline-size: none;
 }
 .prof-sidebar {
   position: fixed;
@@ -191,7 +185,7 @@
   .prof-header {
     gap: var(--spacing-sm);
   }
-  .prof-header.glass-transparent {
+  .prof-app > header.prof-header {
     inset-block-start: auto;
     inset-block-end: max(var(--spacing-md), env(safe-area-inset-bottom));
     gap: var(--spacing-sm);
@@ -199,7 +193,8 @@
     padding: 0;
     pointer-events: none;
   }
-  .prof-header.glass-transparent::before {
+  .prof-app > header.prof-header::before,
+  .prof-app > header.prof-header::after {
     content: none;
   }
   .prof-header > .prof-brand {
@@ -226,9 +221,13 @@
   .prof-header__links {
     display: none;
   }
-  .prof-app--dashboard > :is(.prof-main, .prof-footer) {
+  .prof-app--dashboard > .prof-main {
     margin-inline-start: 0;
     inline-size: 100%;
+    padding-block-end: calc(
+      var(--navigation-island-height) +
+        max(var(--spacing-md), env(safe-area-inset-bottom))
+    );
   }
   /* Optical spacing exception: keep dock clearance inside the footer island, so its
      outside bottom gutter equals its side gutters without covering footer text. */
@@ -262,6 +261,7 @@
   }
   .prof-sidebar .prof-navigation {
     min-block-size: var(--navigation-island-height);
+    touch-action: pan-y pinch-zoom;
     flex-direction: row;
     inline-size: max-content;
     max-inline-size: calc(

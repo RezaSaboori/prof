@@ -8,6 +8,10 @@ export class ApiError extends Error {
     super(message);
   }
 }
+export function csrfToken() {
+  const cookie = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)?.[1];
+  return cookie ? decodeURIComponent(cookie) : bootstrap.csrfToken;
+}
 export async function api<T>(
   url: string,
   options: RequestInit = {},
@@ -16,11 +20,7 @@ export async function api<T>(
   headers.set("Accept", "application/json");
   headers.set("X-Requested-With", "XMLHttpRequest");
   if (options.method && !["GET", "HEAD"].includes(options.method)) {
-    const cookie = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/)?.[1];
-    headers.set(
-      "X-CSRFToken",
-      cookie ? decodeURIComponent(cookie) : bootstrap.csrfToken,
-    );
+    headers.set("X-CSRFToken", csrfToken());
     if (!(options.body instanceof FormData))
       headers.set("Content-Type", "application/json");
   }

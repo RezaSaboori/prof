@@ -19,6 +19,7 @@
 }
 
 .ui-input-shell {
+  --ui-input-surface: var(--color-gray1);
   display: flex;
   align-items: center;
   width: 100%;
@@ -28,7 +29,7 @@
   border-radius: var(--ui-input-radius);
   padding-inline: var(--spacing-xs);
   min-block-size: var(--control-height);
-  background-color: var(--color-gray1);
+  background-color: var(--ui-input-surface);
   box-sizing: border-box;
 }
 
@@ -68,6 +69,14 @@
   text-align: start;
   align-self: stretch;
   min-block-size: 0;
+}
+
+/* Chromium paints its autofill background even on transparent fields. */
+input.ui-input-field:is(:autofill, :-webkit-autofill) {
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 100vmax var(--ui-input-surface, var(--color-gray1));
+  -webkit-text-fill-color: var(--color-gray12);
+  caret-color: var(--color-gray12);
 }
 
 .ui-input-field:is([dir="ltr"], [type="email"], [type="tel"]),
@@ -123,6 +132,10 @@
   /* The inset surface sits inside the border while the button spans the full height. */
   margin-block: calc(-1 * var(--border-width-thin));
   margin-inline-end: calc(-1 * var(--border-width-thin));
+}
+
+.ui-input-send > .ui-glass-button__inset.green-glass {
+  color: var(--color-gray1);
 }
 
 .ui-search-input {
@@ -224,9 +237,10 @@
 }
 
 .ui-dropdown__search-shell {
+  --ui-input-surface: var(--color-gray2);
   border-radius: var(--dropdown-option-radius);
   flex: none;
-  background: var(--color-gray2);
+  background: var(--ui-input-surface);
 }
 
 .ui-dropdown__panel[dir] :is(.ui-dropdown__item, .ui-input-field) {
@@ -286,13 +300,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing-xs);
-}
-
-.ui-dropdown__check {
-  inline-size: 1rem;
-  flex: none;
-  font-size: var(--font-size-xs);
-  text-align: center;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -363,6 +370,15 @@
     :has([data-active="true"])
   ) {
   border-color: var(--color-blue);
+  outline: none;
+}
+
+.ui-input-shell:has(> .ui-input-field--shell-focus:focus-visible) {
+  outline: var(--border-width-normal) solid var(--color-blue);
+  outline-offset: var(--border-width-thin);
+}
+
+.ui-input-field--shell-focus:focus-visible {
   outline: none;
 }
 

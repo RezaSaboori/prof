@@ -38,7 +38,7 @@ export function GlassTable<Row>({
       )}
       {/* The table scroll region needs a keyboard tab stop. */}
       <div
-        className="audit-panel__body container-scroll-viewport custom-scrollbar scrollbar-inline-start"
+        className="audit-panel__body container-scroll-pad custom-scrollbar scrollbar-inline-start"
         tabIndex={rows.length ? 0 : undefined}
         role="region"
         aria-label={label}

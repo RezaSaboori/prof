@@ -85,11 +85,31 @@
   );
 }
 
-/* Small scroll regions can use the same box for the viewport and its inset. */
+/* Enlarge the scrollport without moving its content or changing its layout size. */
 .container-scroll-pad {
-  --container-scroll-clearance: var(--spacing-xs);
-  padding: var(--container-scroll-clearance);
-  margin: calc(-1 * var(--container-scroll-clearance));
+  --container-scroll-clearance: 0px;
+  --container-scroll-block-clearance: min(
+    var(--container-scroll-clearance),
+    var(--container-scroll-block-gap, var(--container-padding))
+  );
+  --container-scroll-inline-clearance: min(
+    var(--container-scroll-clearance),
+    calc(var(--container-padding) + var(--spacing-sm))
+  );
+  padding-block: var(--container-scroll-block-clearance);
+  padding-inline: var(--container-scroll-inline-clearance);
+  margin-block: calc(-1 * var(--container-scroll-block-clearance));
+  margin-inline: calc(-1 * var(--container-scroll-inline-clearance));
+  max-block-size: calc(
+    var(--container-scroll-content-limit) +
+      2 * var(--container-scroll-block-clearance)
+  );
+}
+
+/* Keep anchored controls above the enlarged scrollport's overlapping gutter. */
+:where(.container, .card_container, .modal_container):has(> .container-scroll-pad)
+  > :is(.container__header, .container__footer) {
+  z-index: 1;
 }
 
 .container__header {
@@ -97,6 +117,14 @@
   align-items: center;
   flex: none;
   gap: var(--spacing-md);
+}
+
+.card_container
+  > .container__header
+  :is(h1, h2, h3, h4, h5, h6) {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  margin: 0;
 }
 
 .container__body {
@@ -124,10 +152,6 @@
 .modal_container > .container__body {
   flex: 0 1 auto;
   min-block-size: 0;
-  overflow: auto;
-  --container-scroll-clearance: var(--spacing-xs);
-  padding-block: var(--container-scroll-clearance);
-  margin-block: calc(-1 * var(--container-scroll-clearance));
 }
 
 /* Each pair uses the same theme radius and a stable inset. */

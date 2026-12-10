@@ -14,12 +14,40 @@ npm run dev
 Start Django from the repository root in another terminal (using the existing root virtual environment):
 
 ```powershell
-$env:VITE_DEV_SERVER_URL='http://127.0.0.1:5183'
 cd backend
 ../venv/Scripts/python.exe manage.py runserver
 ```
 
+The local `backend/.env` stores `VITE_DEV_SERVER_URL=http://127.0.0.1:5183`
+and `WORKFLOW_WORKER_AUTOSTART=true`. Django starts and stops its local
+reconciliation worker with the development server; no additional worker
+terminal or per-session environment assignment is needed. Keep Vite running
+with `npm run dev`. Production uses built assets and a supervised worker.
+
 Open **Django's address**, normally `http://127.0.0.1:8000/`. Django supplies the bootstrap JSON, user session, metadata, CSRF token, and explicit route ownership. Vite supplies development modules and hot reload. Do not open the Vite index directly. The shared-component showcase is at `/__components/` with Django DEBUG enabled.
+
+### Live UI editing
+
+Keep both servers running and edit files in `frontend/src/`. Vite applies CSS
+changes immediately and React Fast Refresh updates components, preserving local
+state where possible. UI edits do not require `npm run build`, `collectstatic`,
+or a Django restart. `npm run build` remains a validation and production step;
+its `dist/` output is not the source used by the live development page.
+
+If an edit does not appear:
+
+1. Confirm `npm run dev` is running successfully on port 5183.
+2. Confirm `backend/.env` has `DEBUG=True` and
+   `VITE_DEV_SERVER_URL=http://127.0.0.1:5183`. Restart Django once after changing
+   environment settings, then reload the browser page.
+3. Open `http://127.0.0.1:8000/`. The page source should contain
+   `http://127.0.0.1:5183/@vite/client` and `/src/main.tsx`. Hashed scripts under
+   `/static/frontend/assets/` mean the page is using the production build.
+4. Check the browser console for `[vite] connected.` and any module errors.
+
+Django's development server reloads Python changes separately. Backend environment
+changes require a restart; some React edits can trigger a full browser reload
+instead of preserving component state. Neither requires rebuilding the UI.
 
 ## Production
 
@@ -69,8 +97,23 @@ React is the sole application UI. Entry HTML lives in `frontend/templates/`, pub
 
 ### Dashboard grid and cards
 
-`CardGrid` takes maximum `columns` and `mobileColumns` (1–5), `minColumnWidth` (pixels, default 200), and optional `rowHeight` (default `"column"`). It measures its available content width, accounts for gaps, and fits as many columns as possible up to the active maximum. Rows automatically equal one column's width. A numeric row height or CSS length can still override this behavior.
+`CardGrid` takes maximum `columns` and `mobileColumns` (1–5), `minColumnWidth` (pixels, default 200), an optional `mobileMinColumnWidth` (defaults to `minColumnWidth`), and optional `rowHeight` (default `"column"`). It fits columns to the available content width and accounts for gaps. By default, desktop rows equal one column's width and mobile rows fit their tallest card. A numeric row height or CSS length overrides the fixed row size. Use `growRows` and `mobileGrowRows` to choose content-sized rows at each breakpoint. Search Preferences grows its rows on both and uses the dialog body as its only scrollport.
 
-Home allows five desktop columns and two mobile columns at the 960px breakpoint. Columns wrap before shrinking below 200px; when the whole grid is narrower than 200px, one column fills the available width. Card spans are capped to the available column count, so a phone normally uses one column with full-width cards. On a wide desktop, spans are message 2, action 2, balance 1; mobile spans are all 2 where two columns fit. Source order is preserved when wrapping, with no dense backfilling.
+Content-sized dialogs use natural layout for the entrance. The 200 ms scrim and 120 ms header and footer fades start together. Body content begins a separate 160 ms fade and 4 px rise after 20 ms. The 120 ms close fades the overlay. Keep the glass stationary and its filter values constant, use measured-body mode for explicit content-size transitions, and skip spatial travel for reduced motion.
 
-`GridCard` takes `size` and `mobileSize` (1–5), `heading`, body children, and optional `footer` and `material`. Cards currently use `container_compact_4xl`; only the keyboard-accessible body scrolls with the shared custom scrollbar. Header and footer remain outside that scrollport. Mobile footer controls share the available width and wrap when needed. Native submit buttons can target body forms using their `form` attribute.
+Home allows five desktop columns at a 200px minimum and two mobile columns at a 132px minimum. The layout switches at 960px. The message and action cards span two columns, and Wallet and Tips each span one. Wallet and Tips share a mobile row with a minimum height of 16rem and scrollable bodies. Source order is preserved when wrapping, with no dense backfilling.
+
+`GridCard` takes `size` and `mobileSize` (1–5), `heading`, body children, and optional `footer` and `material`. Cards currently use `container_compact_4xl`; on desktop, only the keyboard-accessible body scrolls with the shared custom scrollbar. Mobile bodies flow naturally so the row can grow with content. Header and footer remain outside that scrollport. Mobile footer controls share the available width and wrap when needed. Native submit buttons can target body forms using their `form` attribute.
+
+
+Dashboard scenarios are owned by `DashboardMessageCard` and `DashboardActionCard`; they share the same `useSearchRun` instance. `GridCard` keeps independent `heading`, body children, `footer`, and `material` slots, so a scenario can replace any region or switch to `red-glass` without changing the grid shell. Supply `label` when the header contains controls instead of a visible heading.
+
+Shared `CardHeader` has optional `start` and `end` slots (including a title only on the right, or a button on the left). `CardTitle` supports a decorative emoji and heading level. `CardFooter` supports arbitrary controls and can render a native form; children grow into the free space and wrap. Card header headings and mode tabs use `--font-size-lg` and `--font-weight-semibold` throughout. The action footer uses `NumberStepper layout="arrows"` alongside a growing submit button; the URL input also belongs to this footer. Error acknowledgement stays in the message card, while a status-recovery Retry checks the server without replaying a search.
+
+
+Card header buttons use `density="header"`: a full glass 32px control. `CardsTabRail` is a standalone header rail with `--font-size-sm` labels, a 32px indicator/tab face, 6px vertical and 16px horizontal label padding (8px added to the previous horizontal inset), and equal 4px outer padding and inter-tab gaps. Its outer height is 40px. `TabRail` is the general component, with 4px vertical and 12px horizontal indicator-label padding (3:1). Both share `GlassTabs`' keyboard, ARIA, scrolling, and measured-indicator behavior. Existing `GlassTabs` consumers use general geometry.
+
+Ordinary card button defaults come from `GlassButtonToneContext` as opaque blue glass; explicit semantic tones remain available. The decorative 32px emoji circle reuses neutral glass and uses the reusable `glass--light` material modifier to keep the light palette, rim, gradient, and shadows in both themes. `FluentEmoji` loads locally bundled Microsoft animated PNGs for greeting (waving hand), error (worried face), completion (party popper), and active search (face with monocle). Reduced motion selects static first-frame PNGs without downloading the animation. Asset sources, pinned revision, resizing details, and MIT license are in `src/assets/fluent-emoji/`. The job-action gear SVG matches the one in GitHub main's original dashboard template.
+
+
+See [dashboard scenarios](../docs/dashboard-scenarios.md) for all message/action states, retry escalation, shared reset semantics, support links, and backend status-read retry rules. Colored card surfaces default to neutral `.glass` controls.

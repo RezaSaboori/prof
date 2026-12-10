@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { NavLink } from "react-router-dom";
 import { Icon, type IconName } from "./icons";
 import { observeGlassTabIndicator } from "./ui/observeGlassTabIndicator";
+import { observeIslandSwipe } from "./ui/observeIslandSwipe";
 export interface NavigationItem {
   to: string;
   label: string;
@@ -22,19 +23,27 @@ export function NavigationIsland({
   onSelect?: (key: string) => void;
 }) {
   const rail = useRef<HTMLElement>(null);
-  useLayoutEffect(
-    () =>
-      rail.current
-        ? observeGlassTabIndicator(
-            rail.current,
-            '[aria-current="page"]',
-            undefined,
-            undefined,
-            true,
-          )
-        : undefined,
-    [],
-  );
+  useLayoutEffect(() => {
+    if (!rail.current) return;
+    const selectedSelector = '[aria-current="page"]';
+    const stopIndicator = observeGlassTabIndicator(
+      rail.current,
+      selectedSelector,
+      undefined,
+      undefined,
+      true,
+    );
+    const stopSwipe = observeIslandSwipe(
+      rail.current,
+      ".prof-navigation__item",
+      selectedSelector,
+      true,
+    );
+    return () => {
+      stopSwipe();
+      stopIndicator();
+    };
+  }, []);
   return (
     <nav
       ref={rail}

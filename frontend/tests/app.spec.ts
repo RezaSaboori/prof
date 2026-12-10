@@ -22,7 +22,10 @@ test("direct URLs, navigation and responsive islands", async ({ page }) => {
     await page.setViewportSize({ width, height: width === 844 ? 390 : 900 });
     await page.goto("/dashboard/");
     const initialDocuments = documents;
-    await expect(page.getByRole("heading", { name: "Hi Jane" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Hello Jane" }),
+    ).toBeVisible();
+    await expect(page.getByRole("contentinfo")).toHaveCount(0);
     await page.getByRole("button", { name: "Info’s", exact: true }).click();
     await expect(
       page.getByRole("heading", { name: "Your information", exact: true }),
@@ -41,26 +44,380 @@ test("direct URLs, navigation and responsive islands", async ({ page }) => {
   }
   expect(errors).toEqual([]);
 });
-test("search state, stop and settings focus", async ({ page }) => {
+test.describe("touch navigation islands", () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 700 },
+  });
+
+  test("drag selects the adjacent item and preserves taps and vertical scroll", async ({
+    page,
+    context,
+  }) => {
+    await page.goto("/dashboard/");
+    const cdp = await context.newCDPSession(page);
+    const touch = (
+      type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
+      x = 0,
+      y = 0,
+    ) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints:
+          type === "touchStart" || type === "touchMove" ? [{ x, y }] : [],
+      });
+
+    const find = page.getByRole("tab", { name: "Find Jobs", exact: true });
+    const take = page.getByRole("tab", { name: "Take a Job", exact: true });
+    const tabs = page.getByRole("tablist", { name: "Job actions mode" });
+    await find.scrollIntoViewIfNeeded();
+    const tabBox = (await find.boundingBox())!;
+    const x = tabBox.x + tabBox.width / 2;
+    const y = tabBox.y + tabBox.height / 2;
+    await touch("touchStart", x, y);
+    await touch("touchMove", x + 24, y);
+    await expect(tabs).toHaveAttribute("data-swiping", "");
+    expect(
+      await tabs.evaluate((rail) =>
+        parseFloat(rail.style.getPropertyValue("--island-swipe-offset")),
+      ),
+    ).toBeGreaterThan(0);
+    await expect(find).toHaveAttribute("aria-selected", "true");
+    await touch("touchMove", x + 65, y);
+    await touch("touchEnd");
+    await expect(take).toHaveAttribute("aria-selected", "true");
+
+    await touch("touchStart", x, y);
+    await touch("touchMove", x - 24, y);
+    await touch("touchEnd");
+    await expect(take).toHaveAttribute("aria-selected", "true");
+    await touch("touchStart", x, y);
+    await touch("touchMove", x - 60, y);
+    await touch("touchCancel");
+    await expect(take).toHaveAttribute("aria-selected", "true");
+    await expect(tabs).not.toHaveAttribute("data-swiping", "");
+    await find.tap();
+    await expect(find).toHaveAttribute("aria-selected", "true");
+
+    // Leave room to scroll down from a vertical swipe that starts on the rail.
+    await page.evaluate(() => {
+      document.body.style.minHeight = "200vh";
+    });
+    const scrollBefore = await page.evaluate(() => scrollY);
+    await touch("touchStart", x, y);
+    await touch("touchMove", x, y - 25);
+    await touch("touchMove", x, y - 90);
+    await touch("touchEnd");
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(
+      scrollBefore,
+    );
+    await expect(find).toHaveAttribute("aria-selected", "true");
+
+    const dock = page.getByRole("navigation", { name: "Dashboard navigation" });
+    const home = dock.getByRole("button", { name: "Home" });
+    const info = dock.getByRole("button", { name: "Info’s" });
+    const jobs = dock.getByRole("button", { name: "Jobs" });
+    const dragFrom = async (item: typeof home, dx: number) => {
+      const box = (await item.boundingBox())!;
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await touch("touchStart", x, y);
+      await touch("touchMove", x + dx / 2, y);
+      await touch("touchMove", x + dx, y);
+      await touch("touchEnd");
+    };
+    await dragFrom(home, 65);
+    await expect(info).toHaveAttribute("aria-current", "page");
+    await dragFrom(info, 60);
+    await expect(jobs).toHaveAttribute("aria-current", "page");
+    await dragFrom(jobs, -60);
+    await expect(info).toHaveAttribute("aria-current", "page");
+    await expect(
+      page.getByRole("heading", { name: "Your information", exact: true }),
+    ).toBeVisible();
+  });
+});
+test("processing survives reload and keeps the custom draft editable", async ({
+  page,
+}) => {
   await page.goto("/dashboard/");
   await page.getByRole("button", { name: "Start", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Stop on this site" }),
-  ).toBeVisible();
+  const processing = page.getByRole("button", { name: "Processing…", exact: true });
+  await expect(processing.locator('[aria-label="Loading"]')).toBeVisible();
+  await expect(page.getByRole("heading", { name: "On it!" })).toBeVisible();
   await page.reload();
   await expect(
-    page.getByRole("button", { name: "Stop on this site" }),
+    page.getByRole("button", { name: "Processing…", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Stop on this site" }).click();
-  await page
-    .getByRole("button", { name: "Search preferences", exact: true })
-    .click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Stop", exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Search preferences", exact: true }),
-  ).toBeFocused();
+  ).toBeDisabled();
+  await page.getByRole("tab", { name: "Take a Job", exact: true }).click();
+  const link = page.getByRole("textbox", { name: "LinkedIn job posting URL" });
+  const draft = "https://www.linkedin.com/jobs/view/123/";
+  await link.fill(draft);
+  await page.getByRole("tab", { name: "Find Jobs", exact: true }).click();
+  await page.getByRole("tab", { name: "Take a Job", exact: true }).click();
+  await expect(link).toHaveValue(draft);
+  await expect(
+    page.getByRole("button", { name: "Processing…" }),
+  ).toBeDisabled();
+});
+test("search preferences grow within a scrollable body and keep actions in view", async ({
+  page,
+}) => {
+  const tags = Array.from({ length: 45 }, (_, index) => `Company ${index + 1}`);
+  let savedDetails: string[] = [];
+  await page.route(
+    (url) =>
+      url.pathname === "/dashboard/api/user-info/" &&
+      url.searchParams.get("scope") === "search-preferences",
+    (route) =>
+      route.fulfill({
+        json: { blocked_companies: tags, blocked_details: savedDetails },
+      }),
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/dashboard/");
+  const settings = page.getByRole("button", {
+    name: "Search preferences",
+    exact: true,
+  });
+  const badge = page.locator(".dashboard-preferences-count");
+  await expect(badge).toHaveText("45");
+  await expect(settings).toHaveAccessibleDescription("45 saved tags");
+  const gearBounds = (await settings.boundingBox())!;
+  const badgeBounds = (await badge.boundingBox())!;
+  expect(badgeBounds.y).toBeLessThan(gearBounds.y);
+  expect(badgeBounds.y + badgeBounds.height).toBeGreaterThan(gearBounds.y);
+  expect(badgeBounds.x + badgeBounds.width).toBeGreaterThan(
+    gearBounds.x + gearBounds.width,
+  );
+  await settings.click();
+  const dialog = page.getByRole("dialog", { name: "Search Preferences" });
+  const grid = dialog.locator(".ui-card-grid");
+  const body = dialog.locator(".ui-dialog__body");
+  const save = dialog.getByRole("button", { name: "Save Changes" });
+  await expect(grid).toHaveCSS(
+    "grid-template-columns",
+    /px [\d.]+px [\d.]+px$/,
+  );
+  await expect(
+    dialog.getByRole("heading", { name: "Work Style" }),
+  ).toBeVisible();
+  await expect(save).toBeDisabled();
+  const firstRow = await grid
+    .locator(".ui-grid-card")
+    .evaluateAll((cards) => cards.slice(0, 3).map((card) => card.clientHeight));
+  expect(new Set(firstRow).size).toBe(1);
+  const title = await dialog
+    .getByRole("heading", { name: "Search Preferences" })
+    .boundingBox();
+  const shell = await dialog.boundingBox();
+  const closeFace = await dialog
+    .getByRole("button", { name: "Close", exact: true })
+    .locator(".ui-glass-icon-button__inset")
+    .boundingBox();
+  expect(title!.x - shell!.x).toBeCloseTo(title!.y - shell!.y, 0);
+  expect(title!.x - shell!.x).toBeCloseTo(
+    shell!.x + shell!.width - closeFace!.x - closeFace!.width,
+    0,
+  );
+
+  const companies = grid.locator(".ui-grid-card").filter({
+    has: page.getByRole("heading", { name: "Blocked Companies" }),
+  });
+  const tagList = companies.getByRole("group", { name: "Added tags" });
+  const cardBody = companies.locator(".container__body");
+  await expect
+    .poll(() => tagList.evaluate((el) => el.scrollHeight - el.clientHeight))
+    .toBeGreaterThan(0);
+  const chip = tagList.getByRole("button", {
+    name: "Remove Company 1",
+    exact: true,
+  });
+  await expect(chip).toHaveCSS("font-size", "11px");
+  await expect(chip).toHaveAttribute("data-control-size", "micro");
+  await expect(chip.locator(".ui-glass-button__inset")).toHaveCSS(
+    "column-gap",
+    "8px",
+  );
+
+  const draft = companies.getByRole("textbox", { name: "Blocked Companies" });
+  await expect(draft).toHaveCSS("font-size", "13px");
+  await expect(draft).toHaveCSS("margin-block-start", "4px");
+  await expect(draft).toHaveCSS("margin-block-end", "4px");
+  await expect(draft).toHaveCSS("padding-inline-start", "4px");
+  await expect(draft).toHaveCSS("padding-inline-end", "4px");
+  const composerInsets = () =>
+    draft.evaluate((field) => {
+      const composer = field
+        .closest(".ui-input-shell")!
+        .getBoundingClientRect();
+      const card = field.closest(".ui-grid-card")!.getBoundingClientRect();
+      return [composer.left - card.left, card.right - composer.right];
+    });
+  const [leftInset, rightInset] = await composerInsets();
+  expect(leftInset).toBeCloseTo(rightInset, 0);
+  const send = companies.getByRole("button", { name: "Add blocked company" });
+  const sendFace = send.locator(".ui-glass-button__inset");
+  await expect(sendFace).toHaveClass(/green-glass/);
+  const gray1 = await page.evaluate(() =>
+    getComputedStyle(document.documentElement)
+      .getPropertyValue("--color-gray1")
+      .trim(),
+  );
+  await expect(sendFace.locator("svg")).toHaveCSS("color", gray1);
+  const sendInsets = () =>
+    sendFace.evaluate((face) => {
+      const shell = face.closest(".ui-input-shell")!.getBoundingClientRect();
+      const button = face.getBoundingClientRect();
+      return {
+        top: button.top - shell.top,
+        bottom: shell.bottom - button.bottom,
+        right: shell.right - button.right,
+      };
+    });
+  const compactInsets = await sendInsets();
+  expect(compactInsets.bottom).toBeGreaterThan(0);
+  expect(compactInsets.top).toBeCloseTo(compactInsets.bottom, 0);
+  expect(compactInsets.right).toBeCloseTo(compactInsets.bottom, 0);
+  const emptyHeight = (await draft.boundingBox())!.height;
+  await draft.fill("Example Company\nSecond Company");
+  await expect
+    .poll(async () => (await draft.boundingBox())!.height)
+    .toBeGreaterThan(emptyHeight);
+  expect((await sendInsets()).bottom).toBeCloseTo(compactInsets.bottom, 0);
+  expect((await sendInsets()).right).toBeCloseTo(compactInsets.right, 0);
+  await draft.fill(tags.join("\n"));
+  const expand = companies.getByRole("button", { name: "Expand tag input" });
+  await expect(expand).toBeVisible();
+  await expect(expand.locator("path")).toHaveAttribute(
+    "d",
+    "M10 19H5V14M14 5H19V10",
+  );
+  const collapsedHeight = (await draft.boundingBox())!.height;
+  await expand.click();
+  const collapse = companies.getByRole("button", {
+    name: "Collapse tag input",
+  });
+  await expect(collapse).toHaveAttribute("aria-expanded", "true");
+  await expect(collapse.locator("path")).toHaveAttribute(
+    "d",
+    "M5 14H10V19M19 10H14V5",
+  );
+  await expect(draft).toBeFocused();
+  await expect
+    .poll(async () => (await draft.boundingBox())!.height)
+    .toBeGreaterThan(collapsedHeight);
+  await expect
+    .poll(() => cardBody.evaluate((el) => el.scrollHeight - el.clientHeight))
+    .toBeGreaterThan(0);
+  const [expandedLeft, expandedRight] = await composerInsets();
+  expect(expandedLeft).toBeCloseTo(expandedRight, 0);
+  await expect(sendFace).toBeInViewport({ ratio: 0.95 });
+  expect((await sendInsets()).bottom).toBeCloseTo(compactInsets.bottom, 0);
+  expect((await sendInsets()).right).toBeCloseTo(compactInsets.right, 0);
+  await collapse.click();
+  await expect(draft).toHaveValue(tags.join("\n"));
+  await expect
+    .poll(async () => (await draft.boundingBox())!.height)
+    .toBe(collapsedHeight);
+  await page.mouse.click(10, 10);
+  await expect(dialog).toHaveCount(0);
+  await expect(settings).toBeFocused();
+  await settings.click();
+
+  await page.setViewportSize({ width: 390, height: 480 });
+  const forceScrollbar = await page.addStyleTag({
+    content: "html:has(.ui-dialog) { overflow-y: scroll !important; }",
+  });
+  await expect
+    .poll(() =>
+      dialog.evaluate((surface) => {
+        const bounds = surface.getBoundingClientRect();
+        return Math.abs(
+          bounds.left - (document.documentElement.clientWidth - bounds.right),
+        );
+      }),
+    )
+    .toBeLessThan(0.5);
+  await forceScrollbar.evaluate((style) => style.remove());
+  await expect(grid).toHaveCSS("grid-template-columns", /^[\d.]+px$/);
+  await expect
+    .poll(() =>
+      body.evaluate((element) => element.scrollHeight - element.clientHeight),
+    )
+    .toBeGreaterThan(0);
+  const detail = dialog.getByRole("textbox", { name: "Blocked Details" });
+  await detail.fill("No weekends/nNo night shifts");
+  await detail.press("Shift+Enter");
+  await detail.pressSequentially("No rotating shifts, even seasonally");
+  await dialog.getByRole("button", { name: "Add blocked detail" }).click();
+  await expect(detail).toBeFocused();
+  const multilineTag =
+    "No weekends\nNo night shifts\nNo rotating shifts, even seasonally";
+  const detailsCard = grid.locator(".ui-grid-card").filter({
+    has: page.getByRole("heading", { name: "Blocked Details" }),
+  });
+  const detailTags = detailsCard.getByRole("group", { name: "Added tags" });
+  const multilineChip = detailTags.getByRole("button");
+  await expect(multilineChip).toHaveCount(1);
+  await expect(badge).toHaveText("45");
+  const chipFace = multilineChip.locator(".ui-glass-button__inset");
+  const label = chipFace.locator("span").first();
+  const remove = chipFace.locator('span[aria-hidden="true"]');
+  await expect(label).toHaveCSS("white-space", "pre-wrap");
+  expect(await label.textContent()).toBe(multilineTag);
+  const chipRadius = await multilineChip.evaluate(
+    (element) => getComputedStyle(element).borderTopLeftRadius,
+  );
+  expect(parseFloat(chipRadius)).toBeLessThan(24);
+  await expect(chipFace).toHaveCSS("border-top-left-radius", chipRadius);
+  expect((await remove.boundingBox())!.y).toBeCloseTo(
+    (await label.boundingBox())!.y,
+    0,
+  );
+  const footer = dialog.locator(".ui-dialog__footer");
+  await expect(
+    footer.getByRole("button", { name: "Save Changes" }),
+  ).toBeInViewport();
+  await expect(
+    dialog.getByRole("button", { name: "Close", exact: true }),
+  ).toBeInViewport();
+  await page.route("**/dashboard/api/user-info/save/", async (route) => {
+    savedDetails = route.request().postDataJSON().blocked_details;
+    expect(savedDetails).toEqual([multilineTag]);
+    await route.fulfill({ json: { ok: true } });
+  });
+  await save.click();
+  await expect(save).toBeDisabled();
+  await expect(badge).toHaveText("46");
+
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeFocused();
+  await expect(settings).toHaveAccessibleDescription("46 saved tags");
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  await expect(detailTags.getByRole("button")).toHaveCount(1);
+  expect(await label.textContent()).toBe(multilineTag);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(settings).toBeFocused();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await settings.click();
+  await expect(dialog.locator(".ui-dialog__content")).toHaveCSS(
+    "animation-name",
+    "ui-fade-in",
+  );
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(settings).toBeFocused();
 });
 test("document edits, undo, save, revisions and sanitized preview", async ({
   page,
@@ -70,26 +427,69 @@ test("document edits, undo, save, revisions and sanitized preview", async ({
     .getByRole("button", { name: "Resume", exact: true })
     .first()
     .click();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Resume" });
+  await dialog.getByRole("button", { name: "Edit document", exact: true }).click();
   const editor = page.getByRole("textbox", { name: "Document content" });
   await editor.fill("# Updated resume\n<script>window.BAD=true</script>");
+  await expect.poll(async () => (await dialog.boundingBox())!.width).toBeCloseTo(700, 0);
+  const controls = await dialog
+    .locator(".ui-dialog__header button")
+    .evaluateAll((buttons) => buttons.map((button) => {
+      const { left, right, width } = button.getBoundingClientRect();
+      return { left, right, width };
+    }));
+  expect(controls.map(({ width }) => Math.round(width))).toEqual([35, 35, 35, 35, 35]);
+  expect(controls.slice(1).map(({ left }, index) => Math.round(left - controls[index].right))).toEqual([8, 8, 8, 8]);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(editor).not.toHaveValue(/Updated/);
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await expect(editor).toHaveValue(/Updated/);
-  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
-  await expect(
-    page.getByText("Document saved.", { exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await dialog.getByRole("button", { name: "Save document", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+  await dialog.getByRole("heading", { name: "Resume", exact: true }).click();
+  await expect(editor).toHaveCount(0);
   await expect(page.locator(".document-preview script")).toHaveCount(0);
+  let processingState: Record<string, unknown> | undefined;
+  let finishRevision = false;
+  let submissions = 0;
+  await page.route("**/dashboard/api/jobs/document/revision/", async (route) => {
+    submissions += 1;
+    const response = await route.fetch();
+    processingState = { ...(await response.json()), processing: true, latest_status: "processing" };
+    await route.fulfill({ response, json: processingState });
+  });
+  await page.route(/\/dashboard\/api\/jobs\/document\/state\/\?/, async (route) => {
+    if (processingState && !finishRevision) await route.fulfill({ json: processingState });
+    else await route.continue();
+  });
   await page
     .getByRole("textbox", { name: "Revision instruction" })
     .fill("Make this concise");
   await page.getByRole("button", { name: "Revise", exact: true }).click();
+  await expect(dialog.getByRole("status", { name: "Prof is revising your document" })).toBeVisible();
+  await page.mouse.click(10, 10);
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Resume", exact: true }).first().click();
+  await expect(dialog.getByRole("status", { name: "Prof is revising your document" })).toBeVisible();
+  finishRevision = true;
   await expect(
     page.getByText("Revised for this role.", { exact: false }),
   ).toBeVisible();
+  expect(submissions).toBe(1);
+  await expect(dialog.getByText("Document version", { exact: true })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(dialog.getByText("Revised for this role.", { exact: false })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Edit document", exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(dialog.getByText("Revised for this role.", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("dialog", { name: "Save your changes?" }).getByRole("button", { name: "Discard" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Resume", exact: true }).first().click();
+  await expect(dialog.getByRole("heading", { name: "Updated resume" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Redo", exact: true }).click();
+  await dialog.getByRole("button", { name: "Save document", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
 });
 test("profile drafts survive tab switching and save", async ({ page }) => {
   await page.goto("/dashboard/infos/");
@@ -97,12 +497,12 @@ test("profile drafts survive tab switching and save", async ({ page }) => {
   await expect(name).toHaveValue("Jane Doe");
   await name.fill("Jane Example");
   await page.getByRole("button", { name: "Home", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Hi Jane" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hello Jane" })).toBeVisible();
   await expect(page).toHaveURL("/dashboard/");
   await page.getByRole("button", { name: "Info’s", exact: true }).click();
   await expect(name).toHaveValue("Jane Example");
   await page
-    .getByRole("button", { name: "Confirm information", exact: true })
+    .getByRole("button", { name: "Save Changes", exact: true })
     .click();
   await expect(
     page.getByText("Your information has been saved.", { exact: true }),
@@ -111,17 +511,73 @@ test("profile drafts survive tab switching and save", async ({ page }) => {
 test("PIN and API failures retain server gates", async ({ page, context }) => {
   await context.clearCookies();
   await page.goto("/dashboard/");
-  await expect(
-    page.getByRole("heading", { name: "Welcome to Prof" }),
-  ).toBeVisible();
-  await page.getByLabel("Access PIN").fill("incorrect-pin");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(
-    page.getByRole("alert").filter({ hasText: "Invalid pin" }),
-  ).toContainText("Invalid pin");
+  const gate = page.getByRole("dialog", { name: "Enter Pin" });
+  const pin = gate.getByLabel("Pin code");
+  await expect(gate.locator(".ui-dialog__body")).toHaveCSS("overflow", "visible");
+  await expect(pin).toBeFocused();
+  await expect(pin).toHaveAttribute("inputmode", "numeric");
+  await page.keyboard.press("Escape");
+  await expect(gate).toBeVisible();
+  await pin.fill("x1a2");
+  await expect(pin).toHaveValue("12");
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("DOM.enable");
+  await cdp.send("CSS.enable");
+  const { root } = await cdp.send("DOM.getDocument");
+  const { nodeId } = await cdp.send("DOM.querySelector", {
+    nodeId: root.nodeId,
+    selector: 'input[name="pin"]',
+  });
+  await cdp.send("CSS.forcePseudoState", {
+    nodeId,
+    forcedPseudoClasses: ["autofill", "-webkit-autofill"],
+  });
+  await expect(pin).toHaveCSS("box-shadow", /inset/);
+  await cdp.detach();
+  await gate.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(gate.getByRole("alert")).toHaveText(
+    "Invalid pin code. Please try again.",
+  );
+  await expect(pin).toHaveAttribute("aria-invalid", "true");
   const result = await page.request.get("/dashboard/api/jobs/");
   expect(result.status()).toBe(403);
   expect((await result.json()).code).toBe("pin_required");
+  await pin.fill("2468");
+  await expect(gate.getByRole("alert")).toHaveCount(0);
+  await pin.press("Enter");
+  await expect(page).toHaveURL(/\/auth\/login\//);
+  await expect(page.getByRole("dialog", { name: "Welcome" })).toBeVisible();
+});
+test("sign-in modal opens from the landing header and hands off to Google", async ({ page, context }) => {
+  await context.clearCookies({ name: "prof_fixture_authenticated" });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "Sign In", exact: true });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Welcome" });
+  await expect(dialog).toHaveClass(/glass-transparent/);
+  await expect(
+    dialog
+      .locator(".ui-dialog__body")
+      .getByText("Sign in or create your account with Google"),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
+  const remember = dialog.getByRole("checkbox", { name: "Keep me signed in." });
+  await expect(remember).toBeChecked();
+  await remember.uncheck();
+  await context.route("**/social-auth/login/google-oauth2/?remember=0", (route) =>
+    route.fulfill({ body: "Google OAuth fixture" }),
+  );
+  const popupPromise = context.waitForEvent("page");
+  await dialog.getByRole("button", { name: "Continue with Google" }).click();
+  const popup = await popupPromise;
+  await expect(popup.getByText("Google OAuth fixture")).toBeVisible();
+  await expect(page).toHaveURL("/");
+  await popup.close();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dialog).toBeHidden();
 });
 test("landing fallback, anchors and reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -132,8 +588,50 @@ test("landing fallback, anchors and reduced motion", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#stage .headline--desktop")).toBeVisible();
   await expect(page.locator("#stage")).toHaveClass(/p3/);
-  await page.locator('a[href="#problem"]').first().click();
-  await expect(page).toHaveURL(/#problem/);
+  const header = page.locator(".prof-header");
+  await expect(header).toHaveClass(/transparent_black_glass/);
+  await expect(header).toHaveCSS("position", "fixed");
+  await expect(header.locator(".prof-header__links")).toHaveCSS("gap", "32px");
+  const whyProf = header.getByRole("link", { name: "Why Prof" });
+  const howItWorks = header.getByRole("link", { name: "How it works" });
+  await expect(whyProf).toHaveCSS("font-size", "13px");
+  await whyProf.focus();
+  await whyProf.press("Enter");
+  await expect(page).toHaveURL("/");
+  await expect(page.locator("#problem")).toBeFocused();
+  await expect(whyProf).toHaveAttribute("aria-current", "location");
+  await expect(whyProf).toHaveCSS("color", "rgb(0, 136, 255)");
+  await expect(header).toHaveClass(/glass-transparent/);
+  await page.locator("#solution").evaluate((section) => section.scrollIntoView());
+  await expect(howItWorks).toHaveAttribute("aria-current", "location");
+  await page.goto("/__components/");
+  await expect(page).toHaveURL("/__components/");
+  await header.getByRole("link", { name: "Pricing" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(header.getByRole("link", { name: "Pricing" })).toHaveAttribute(
+    "aria-current",
+    "location",
+  );
+  await page.goto("/");
+  const readMore = page.getByRole("button", { name: "Read more" });
+  await expect(readMore).toHaveClass(/transparent_black_glass/);
+  await readMore.click();
+  await expect(page).toHaveURL("/");
+  await expect(page.locator("#problem")).toBeFocused();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await header.getByRole("link", { name: "Pricing" }).click();
+  await howItWorks.click();
+  await expect(page).toHaveURL("/");
+  await expect(howItWorks).toHaveAttribute("aria-current", "location");
+  await expect
+    .poll(() =>
+      header.evaluate((element) => {
+        const clearance = element.getBoundingClientRect().bottom;
+        const top = document.getElementById("solution")!.getBoundingClientRect().top;
+        return Math.abs(top - clearance);
+      }),
+    )
+    .toBeLessThan(2);
 });
 
 test("checkout failure stays actionable and does not report success", async ({
@@ -151,36 +649,8 @@ test("checkout failure stays actionable and does not report success", async ({
   ).toBeEnabled();
 });
 
-test("upload validates size and preserves explicit send for analysis", async ({
-  page,
-}) => {
-  await page.goto("/dashboard/infos/");
-  await page.getByLabel("Resume PDF").setInputFiles({
-    name: "resume.txt",
-    mimeType: "text/plain",
-    buffer: Buffer.from("not a PDF"),
-  });
-  await expect(
-    page.getByText("Choose a PDF no larger than 10 MB."),
-  ).toBeVisible();
-  await page.getByLabel("Resume PDF").setInputFiles({
-    name: "resume.pdf",
-    mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.4 fixture"),
-  });
-  await expect(
-    page.getByRole("button", { name: "Send for analysis" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Send for analysis" }).click();
-  await expect(
-    page.getByText(
-      "Your resume is being analyzed. You can return here to review it.",
-    ),
-  ).toBeVisible();
-});
-
 test("expired sessions retain useful error feedback", async ({ page }) => {
-  await page.route("**/dashboard/api/jobs/", (route) =>
+  await page.route("**/dashboard/api/jobs/**", (route) =>
     route.fulfill({
       status: 401,
       contentType: "application/json",
@@ -208,6 +678,17 @@ test("shared containers, keyboard dropdowns, and dialog focus", async ({
   });
   expect(geometry).toEqual({ radius: "52px", padding: "32px" });
   const options = page.getByLabel("Options", { exact: true });
+  const email = page.getByRole("textbox", { name: "Email", exact: true });
+  await options.focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(email).toBeFocused();
+  await expect(email).toHaveCSS("outline-style", "none");
+  const blue = await page.evaluate(() =>
+    getComputedStyle(document.documentElement)
+      .getPropertyValue("--color-blue")
+      .trim(),
+  );
+  await expect(email.locator("..")).toHaveCSS("border-top-color", blue);
   await options.press("ArrowDown");
   await page.getByRole("listbox").press("End");
   await page.getByRole("listbox").press("Enter");
@@ -220,7 +701,68 @@ test("shared containers, keyboard dropdowns, and dialog focus", async ({
   ).toBeFocused();
 });
 
-test("shared shell fills the viewport and keeps navigation beside the footer", async ({
+test("toast radius follows message wrapping", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/__components/");
+  await page.getByRole("button", { name: "Toast", exact: true }).click();
+  const toast = page.locator(".ui-toast__surface");
+  await expect(toast.locator(".ui-card-emoji.glass")).toHaveCSS("width", "32px");
+  const check = toast.locator("svg.ui-toast__icon");
+  await expect(check).toHaveCSS("width", "28px");
+  await expect(check.locator("path")).toHaveAttribute("d", "m8 12 2.5 2.5L16 9");
+  const close = toast.getByRole("button", { name: "Dismiss notification" });
+  await expect(close.locator(".ui-glass-icon-button__inset")).toHaveCSS("width", "32px");
+  await expect(close).toHaveCSS("width", "44px");
+  await expect(toast).toHaveCSS("border-top-left-radius", "9999px");
+  const narrow = await page.addStyleTag({ content: ".ui-toasts { inline-size: 180px; }" });
+  await expect(toast).toHaveCSS("border-top-left-radius", "24px");
+  await narrow.evaluate((style) => style.remove());
+  await expect(toast).toHaveCSS("border-top-left-radius", "9999px");
+});
+
+test("landing cards use consistent glass icons and aligned footers", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const features = page.locator(".feature-card");
+    const stat = page.locator(".stat-card").first();
+    await expect(stat).toHaveClass(/container_standard_6xl/);
+    await expect(stat).toHaveCSS("text-align", "center");
+    const stepNumber = page.locator(".step-number").first();
+    const numberBounds = (await stepNumber.boundingBox())!;
+    const stepHeader = page.locator(".step-card .ui-card-title").first();
+    const stepIcon = (await stepHeader.locator(".ui-card-emoji").boundingBox())!;
+    expect(numberBounds.y + numberBounds.height / 2).toBeCloseTo(stepIcon.y + stepIcon.height / 2, 0);
+    expect(stepIcon.y).toBeCloseTo((await stepHeader.boundingBox())!.y, 0);
+    const popular = page.locator(".tier-popular");
+    await expect(popular).toHaveCSS("text-align", "center");
+    await expect(popular.locator(".tier-per")).toHaveCSS("color", "rgb(7, 7, 7)");
+    const badge = popular.locator(".tier-badge.glass-transparent");
+    const badgeBounds = (await badge.boundingBox())!;
+    const tierBounds = (await popular.boundingBox())!;
+    expect(badgeBounds.y + badgeBounds.height / 2).toBeCloseTo(tierBounds.y, 0);
+    const trust = page.locator(".trust-grid.container_standard_6xl");
+    await expect(trust.locator(".trust-item > .trust-icon")).toHaveCount(5);
+    if (width > 960) await expect(trust).toBeVisible();
+    else await expect(trust).toBeHidden();
+    await expect(features).toHaveCount(4);
+    for (const card of await features.all()) {
+      const icon = card.locator(".ui-card-emoji.glass");
+      await expect(icon).toHaveCSS("width", "32px");
+      await expect(icon).toHaveCSS("height", "32px");
+      const iconBounds = (await icon.boundingBox())!;
+      const titleBounds = (await card.locator(".ui-card-title > span:last-child").boundingBox())!;
+      expect(iconBounds.x + iconBounds.width).toBeLessThan(titleBounds.x);
+      await expect(card.locator(".ui-card-footer > .feature-tag.blue-glass")).toBeVisible();
+    }
+    if (width > 960) {
+      const footers = await page.locator(".feature-card .ui-card-footer").all();
+      expect((await footers[0].boundingBox())!.y).toBeCloseTo((await footers[1].boundingBox())!.y);
+    }
+  }
+});
+
+test("shared shell fills the viewport and keeps navigation in place", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -311,10 +853,7 @@ test("shared shell fills the viewport and keeps navigation beside the footer", a
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard/");
-  const before = await page.locator(".prof-sidebar").boundingBox();
-  await page.locator(".prof-footer").scrollIntoViewIfNeeded();
-  const after = await page.locator(".prof-sidebar").boundingBox();
-  expect(after!.y).toBeCloseTo(before!.y);
+  await expect(page.locator(".prof-sidebar")).toHaveCSS("position", "fixed");
   await expect(
     page.getByRole("link", { name: "Sign out", exact: true }),
   ).toBeVisible();
@@ -427,7 +966,8 @@ test("homepage footer finishes with equal compact gutters", async ({
     });
   expect(gaps.left).toBe(16);
   expect(gaps.right).toBe(gaps.left);
-  expect(gaps.bottom).toBeCloseTo(gaps.left, 0);
+  // The browser rounds the final scroll offset to a whole pixel.
+  expect(Math.abs(gaps.bottom - gaps.left)).toBeLessThanOrEqual(1);
 });
 
 test("expanding dock measures one destination in either direction and on interruption", async ({

@@ -57,10 +57,6 @@ svg {
   inline-size: var(--button-icon-size);
   block-size: var(--button-icon-size);
 }
-:focus-visible {
-  outline: var(--border-width-normal) solid var(--color-blue);
-  outline-offset: var(--spacing-xs);
-}
 .ui-stack {
   display: flex;
   flex-direction: column;
@@ -116,6 +112,23 @@ svg {
 .ui-stepper input {
   text-align: center;
 }
+.ui-stepper--arrows .ui-input-shell {
+  inline-size: var(--control-height);
+  min-inline-size: var(--control-height);
+  block-size: var(--control-height);
+  border-radius: var(--border-radius-pill);
+  padding: 0;
+}
+.ui-stepper--arrows input {
+  padding: 0;
+  font-weight: var(--font-weight-semibold);
+  appearance: textfield;
+}
+.ui-stepper--arrows input::-webkit-inner-spin-button,
+.ui-stepper--arrows input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
 .ui-upload {
   display: flex;
   flex-direction: column;
@@ -160,15 +173,6 @@ svg {
 }
 .ui-state-button .ui-state-button__size {
   z-index: 1;
-}
-.prof-auth {
-  display: grid;
-  place-items: center;
-  min-block-size: 65svh;
-}
-.prof-auth > .container {
-  max-inline-size: 30rem;
-  inline-size: 100%;
 }
 .ui-dialog__viewport {
   overscroll-behavior: contain;

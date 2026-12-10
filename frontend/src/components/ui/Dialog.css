@@ -3,7 +3,6 @@ html:has(.ui-dialog) {
   scrollbar-gutter: auto !important;
 }
 
-.ui-dialog__backdrop,
 .ui-dialog__viewport {
   z-index: 1000000;
 }
@@ -11,11 +10,23 @@ html:has(.ui-dialog) {
 .ui-dialog__viewport {
   overflow-x: clip;
 }
-.ui-dialog__backdrop {
+.ui-dialog__viewport::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
   background-color: rgb(0 0 0 / 0.24);
+  animation: ui-dialog-scrim-in var(--motion-duration-normal)
+    var(--motion-easing-settle);
 }
-.dark .ui-dialog__backdrop {
+.dark .ui-dialog__viewport::before {
   background-color: rgb(0 0 0 / 0.48);
+}
+
+@keyframes ui-dialog-scrim-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .ui-dialog {
@@ -29,13 +40,66 @@ html:has(.ui-dialog) {
   line-height: var(--line-height-relaxed);
 }
 
+.ui-dialog.glass-transparent {
+  --glass-backdrop-filter: blur(calc(var(--glass-backdrop-blur) / 2))
+    saturate(calc(var(--glass-backdrop-saturate) + 20%)) contrast(0.82)
+    brightness(1.34);
+  --glass-surface-tint: color-mix(in srgb, var(--color-gray1) 28%, transparent);
+  --glass-transparent-highlight: 0.56;
+}
+
+.ui-dialog.ui-surface-enter:not([data-measured-body]) {
+  animation: none;
+}
+
+/* Keep the filtered plate stationary. Move only the body content over it. */
+.ui-dialog:not([data-measured-body])
+  > :is(.ui-dialog__header, .ui-dialog__footer) {
+  animation: ui-fade-in var(--motion-duration-fast) var(--motion-easing-settle);
+}
+.ui-dialog:not([data-measured-body]) .ui-dialog__content {
+  animation: ui-dialog-content-in 160ms var(--motion-easing-settle) 20ms
+    backwards;
+}
+
+@keyframes ui-dialog-content-in {
+  from {
+    opacity: 0.65;
+    transform: translateY(var(--spacing-xs));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-dialog__viewport::before {
+    animation-duration: var(--motion-duration-fast);
+  }
+  .ui-dialog:not([data-measured-body]) .ui-dialog__content {
+    animation: ui-fade-in var(--motion-duration-fast)
+      var(--motion-easing-settle);
+  }
+}
+
 .ui-dialog.glass {
   background-color: var(--color-gray1);
 }
 
+.ui-dialog__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  min-inline-size: 0;
+}
 .ui-dialog .ui-dialog__title {
   padding: 0;
   min-inline-size: 0;
+}
+.ui-dialog__description {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-normal);
 }
 .ui-dialog .ui-dialog__footer {
   flex-wrap: wrap;
@@ -47,6 +111,11 @@ html:has(.ui-dialog) {
   align-items: center;
   justify-content: space-between;
   gap: var(--spacing-md);
+}
+
+.ui-dialog__close {
+  /* Align the painted face with the shell inset while keeping the full hit area. */
+  margin-inline-end: calc(-1 * var(--glass-icon-button-inset, 0px));
 }
 
 .ui-dialog :where(h2, h3) {
@@ -66,7 +135,7 @@ html:has(.ui-dialog) {
   grid-template-areas: "title navigation close";
 }
 
-.ui-dialog--with-navigation .ui-dialog__title {
+.ui-dialog--with-navigation .ui-dialog__heading {
   grid-area: title;
 }
 .ui-dialog--with-navigation .ui-dialog__close {
@@ -87,8 +156,17 @@ html:has(.ui-dialog) {
 }
 
 .ui-dialog > .ui-dialog__body {
-  padding-inline: 0;
   scrollbar-gutter: stable both-edges;
+}
+
+/* glass-layout-clip: Only constrained content needs a scrollport, with room for its shadows. */
+.ui-dialog > .ui-dialog__body:not([data-scroll-fit]) {
+  --container-scroll-clearance: var(--spacing-2xl);
+  overflow: hidden auto;
+}
+
+.ui-dialog > .ui-dialog__body[data-scroll-fit] {
+  overflow: visible;
 }
 
 .ui-dialog__content {
@@ -97,14 +175,6 @@ html:has(.ui-dialog) {
 .ui-dialog__body[aria-busy="true"] .ui-dialog__content {
   display: grid;
   place-items: center;
-}
-
-.ui-dialog
-  :focus-visible:not(
-    :where(.ui-input-shell, .ui-input-field, .ui-dropdown__list)
-  ) {
-  outline: var(--border-width-thin) solid var(--color-blue);
-  outline-offset: 2px;
 }
 
 .ui-dialog .ui-glass-tabs__tab:focus-visible {
@@ -120,6 +190,11 @@ html:has(.ui-dialog) {
 
 @media (max-width: 960px) {
   .ui-dialog__viewport {
+    --ui-dialog-inline-inset: max(
+      var(--spacing-sm),
+      env(safe-area-inset-left, 0px),
+      env(safe-area-inset-right, 0px)
+    );
     --ui-dialog-top-inset: max(
       var(--spacing-sm),
       env(safe-area-inset-top, 0px)
@@ -129,9 +204,10 @@ html:has(.ui-dialog) {
       env(safe-area-inset-bottom, 0px)
     );
     box-sizing: border-box;
+    /* Fit the fixed viewport edges, including when a classic scrollbar is present. */
+    inline-size: auto;
     padding-block: var(--ui-dialog-top-inset) var(--ui-dialog-bottom-inset);
-    padding-left: max(var(--spacing-sm), env(safe-area-inset-left, 0px));
-    padding-right: max(var(--spacing-sm), env(safe-area-inset-right, 0px));
+    padding-inline: var(--ui-dialog-inline-inset);
     block-size: var(
       --profile-viewport-height,
       var(--visual-viewport-height, 100dvh)
@@ -161,13 +237,6 @@ html:has(.ui-dialog) {
   .ui-dialog .ui-dialog__header {
     gap: var(--spacing-sm);
   }
-  .ui-dialog
-    :focus-visible:not(
-      :where(.ui-input-shell, .ui-input-field, .ui-dropdown__list)
-    ) {
-    outline-width: var(--border-width-normal);
-  }
-
   .ui-dialog--with-navigation .ui-dialog__header {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "title close" "navigation navigation";

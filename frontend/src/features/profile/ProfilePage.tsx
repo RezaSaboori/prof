@@ -10,47 +10,24 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useUnsavedChanges } from "@/lib/useUnsavedChanges";
 import { useProfile } from "./useProfile";
 import { RecordCollection } from "./RecordCollection";
-import { ResumeUpload } from "./ResumeUpload";
+import type { ResumeOnboarding } from "../dashboard/useResumeOnboarding";
 import "./profile.css";
-export default function ProfilePage() {
-  const profile = useProfile(),
+export default function ProfilePage({ resume }: { resume: ResumeOnboarding }) {
+  const profile = useProfile(resume),
     { value, setValue, busy, loaded } = profile;
   const blocker = useUnsavedChanges(profile.dirty);
   return (
     <div className="page-content ui-stack">
       <h1>Your information</h1>
-      <ResumeUpload
-        status={profile.status.data?.original_resume_status}
-        refresh={() => void profile.status.reload()}
-      />
-      {profile.error && (
-        <>
-          <StatusMessage error>{profile.error}</StatusMessage>
-          <GlassButton onPress={() => void profile.load()}>
-            Reload information
-          </GlassButton>
-        </>
-      )}
-      {profile.status.error && (
-        <StatusMessage error>{profile.status.error}</StatusMessage>
-      )}
-      {!loaded && <Skeleton label="Loading your profile" />}
       <form
-        className="ui-stack"
+        className="profile-form ui-stack"
         onSubmit={(e) => {
           e.preventDefault();
           void profile.save();
         }}
       >
-        <fieldset
-          disabled={
-            busy ||
-            !loaded ||
-            profile.status.data?.original_resume_status === 1 ||
-            profile.status.data?.original_resume_status === 2
-          }
-          className="profile-form"
-        >
+        {!loaded && !profile.loadFailed && <Skeleton label="Loading your profile" />}
+        <fieldset disabled={busy || !loaded || profile.resumeProcessing}>
           <GlassCard
             variant="container_standard_5xl"
             heading={<h2>Personal Information</h2>}
@@ -168,7 +145,7 @@ export default function ProfilePage() {
               label={
                 busy
                   ? "Saving…"
-                  : profile.status.data?.original_resume_status === 3
+                  : profile.needsConfirmation
                     ? "Confirm information"
                     : "Save Changes"
               }
@@ -176,8 +153,8 @@ export default function ProfilePage() {
               color={busy ? "pending" : "primary"}
               disabled={
                 !loaded ||
-                (!profile.dirty &&
-                  profile.status.data?.original_resume_status !== 3)
+                (profile.needsConfirmation && !profile.analysisLoaded) ||
+                (!profile.dirty && !profile.needsConfirmation)
               }
             />
             <GlassButton
@@ -189,6 +166,7 @@ export default function ProfilePage() {
           </div>
         </fieldset>
       </form>
+      {profile.error && <StatusMessage error>{profile.error}</StatusMessage>}
       {profile.notice && <StatusMessage>{profile.notice}</StatusMessage>}
       <ConfirmDialog
         open={blocker.state === "blocked"}

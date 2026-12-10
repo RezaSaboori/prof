@@ -41,13 +41,8 @@ def _send_webhook(payload, client=None):
 @login_required
 @require_POST
 def webhook_resume_uploaded(request):
-    """
-    Called by upload.js after the Send button successfully sets
-    original_resume_status = 1. Fires the Resume_Uploaded event.
-    """
-    payload = [{"id": "123", "route": "resume", "input": "Resume_Uploaded"}]
-    _, body, status = _send_webhook(payload)
-    return JsonResponse(body, status=status)
+    """Direct legacy callers to the durable dashboard submission endpoint."""
+    return JsonResponse({'error': 'Send your resume from dashboard Home.'}, status=409)
 
 
 @login_required

@@ -30,8 +30,9 @@
 }
 
 .ui-glass-icon-button--inset {
+  --glass-icon-button-inset: var(--spacing-xs);
   --glass-icon-button-surface-size: calc(
-    var(--glass-icon-button-diameter) - 2 * var(--spacing-xs)
+    var(--glass-icon-button-diameter) - 2 * var(--glass-icon-button-inset)
   );
 }
 

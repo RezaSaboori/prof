@@ -46,6 +46,24 @@
   --glass-theme-rim: var(--glass-rim-light);
 }
 
+/* The emoji blends only with its own glass face. */
+.ui-card-emoji {
+  isolation: isolate;
+}
+.glass.glass--light {
+  --glass-gray1: rgb(248, 248, 248);
+  --glass-gray2: rgb(228, 228, 228);
+  --glass-gray3: rgb(210, 210, 210);
+  --color-gray12: rgb(7, 7, 7);
+  --glass-theme-rim: var(--glass-rim-light);
+}
+.ui-card-emoji__glyph {
+  mix-blend-mode: multiply;
+}
+.card_container > .container__header .glass-navigation__indicator::after {
+  --blue-glass-transparency: 0%;
+}
+
 .dark {
   --glass-theme-rim: var(--glass-rim-dark);
 }
@@ -183,7 +201,7 @@
   color: var(--color-gray1);
 }
 
-.dark .glass:where(:not(.glass--inverse)),
+.dark .glass:where(:not(.glass--inverse, .glass--light)),
 :where(:root:not(.dark)) .glass.glass--inverse {
   background-image: linear-gradient(
     135deg,
@@ -248,7 +266,7 @@
   background-color: var(--glass-surface-tint);
   background-image: linear-gradient(
     135deg,
-    rgba(255, 255, 255, 0.4),
+    rgb(255 255 255 / var(--glass-transparent-highlight, 0.4)),
     rgba(255, 255, 255, 0.1) 40%,
     rgba(255, 255, 255, 0) 50%,
     rgba(0, 0, 0, 0.1) 100%
@@ -522,6 +540,15 @@
 @media (prefers-reduced-motion: reduce) {
   .glass-navigation__indicator::after {
     transition-property: opacity;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .glass-navigation__indicator[data-swiping]::after {
+    transform: translateX(
+      calc(var(--active-indicator-left, 0px) + var(--island-swipe-offset, 0px))
+    );
+    transition: none;
   }
 }
 
@@ -1239,6 +1266,7 @@
 }
 
 .amber-glass {
+  --color-amber: var(--color-yellow);
   --glass-shadow-color: var(--color-amber);
   position: relative;
   background-image: radial-gradient(

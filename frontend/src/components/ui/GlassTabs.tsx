@@ -1,39 +1,114 @@
-import { Tabs, type TabsProps } from "@heroui/react";
-import {
-  createContext,
-  forwardRef,
-  useContext,
-  useLayoutEffect,
-  useRef,
-  type ComponentPropsWithoutRef,
-} from "react";
+import { Tabs, useTabs, type TabsProps } from "@heroui/react";
+import { useTab, useTabPanel } from "@react-aria/tabs";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { observeGlassTabIndicator } from "./observeGlassTabIndicator";
+import { observeIslandSwipe } from "./observeIslandSwipe";
 import "./GlassTabs.css";
 
-const TabRailTarget = createContext<HTMLElement | undefined>(undefined);
+export type GlassTabsProps = TabsProps & {
+  railTarget?: HTMLElement;
+  animatePanel?: boolean;
+  railKind?: "general" | "cards";
+};
 
-const PortaledTabRail = forwardRef<
-  HTMLDivElement,
-  ComponentPropsWithoutRef<"div">
->(function PortaledTabRail(props, ref) {
-  const target = useContext(TabRailTarget);
-  return target
-    ? createPortal(
-        <div className="ui-glass-tabs glass-navigation glass-tab-viewport glass-transparent glass-transparent--scroll custom-scrollbar">
-          <div {...props} ref={ref} />
+type PortaledTabState = Pick<ReturnType<typeof useTabs>, "state" | "values">;
+type TabKey = NonNullable<PortaledTabState["state"]["selectedKey"]>;
+
+function PortaledTab({
+  tabKey,
+  state,
+  values,
+}: PortaledTabState & { tabKey: TabKey }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const { tabProps, isSelected, isDisabled, isPressed } = useTab(
+    { key: tabKey, shouldSelectOnPressUp: values.shouldSelectOnPressUp },
+    state,
+    ref,
+  );
+  return (
+    <button
+      {...tabProps}
+      ref={ref}
+      type="button"
+      className={values.slots.tab({ class: values.classNames?.tab })}
+      data-selected={isSelected || undefined}
+      data-disabled={isDisabled || undefined}
+      data-pressed={isPressed || undefined}
+      data-slot="tab"
+    >
+      <span
+        className={values.slots.tabContent({
+          class: values.classNames?.tabContent,
+        })}
+      >
+        {state.collection.getItem(tabKey)?.rendered}
+      </span>
+    </button>
+  );
+}
+
+function PortaledTabPanel({ state, values }: PortaledTabState) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { tabPanelProps } = useTabPanel({}, state, ref);
+  if (!state.selectedItem?.props.children) return null;
+  return (
+    <div
+      {...tabPanelProps}
+      ref={ref}
+      data-slot="panel"
+      className={values.slots.panel({ class: values.classNames?.panel })}
+    >
+      {state.selectedItem.props.children}
+    </div>
+  );
+}
+
+function PortaledTabs({
+  target,
+  railRef,
+  ...props
+}: TabsProps & { target: HTMLElement; railRef: RefObject<HTMLElement> }) {
+  const { state, values, getTabListProps } = useTabs({
+    ...props,
+    ref: railRef,
+  });
+  // HeroUI's custom `as` path forwards selection props to its base div.
+  // Render the library's ARIA tab list directly at the portal destination.
+  return (
+    <>
+      {createPortal(
+        <div className={values.slots.base({ class: props.classNames?.base })}>
+          <div {...getTabListProps()}>
+            {[...state.collection].map(({ key }) => (
+              <PortaledTab
+                key={key}
+                tabKey={key}
+                state={state}
+                values={values}
+              />
+            ))}
+          </div>
         </div>,
         target,
-      )
-    : null;
-});
+      )}
+      <PortaledTabPanel key={state.selectedKey} state={state} values={values} />
+    </>
+  );
+}
 
 export function GlassTabs({
   railTarget,
   animatePanel,
+  railKind = "general",
   ...props
-}: TabsProps & { railTarget?: HTMLElement; animatePanel?: boolean }) {
+}: GlassTabsProps) {
   const railRef = useRef<HTMLElement>(null);
+  const swipeEnabled =
+    railKind === "cards" &&
+    !props.isVertical &&
+    props.placement !== "start" &&
+    props.placement !== "end";
 
   useLayoutEffect(() => {
     const rail = railRef.current;
@@ -41,11 +116,10 @@ export function GlassTabs({
     const scrollHost = rail.closest<HTMLElement>(".ui-glass-tabs");
 
     const revealTab = (selected: HTMLElement) => {
-      if (
-        !scrollHost?.clientWidth ||
-        scrollHost.scrollWidth <= scrollHost.clientWidth
-      )
-        return;
+      if (!scrollHost?.clientWidth) return;
+      const needsScroll = rail.scrollWidth > scrollHost.clientWidth;
+      scrollHost.toggleAttribute("data-scroll-needed", needsScroll);
+      if (!needsScroll) return;
       const viewport = scrollHost.getBoundingClientRect();
       const tab = selected.getBoundingClientRect();
       const inset = parseFloat(getComputedStyle(rail).paddingInlineStart);
@@ -57,33 +131,38 @@ export function GlassTabs({
         scrollHost.scrollBy({ left: tab.right - rightEdge });
     };
 
-    return observeGlassTabIndicator(
+    const selectedSelector = '[role="tab"][aria-selected="true"]';
+    const stopIndicator = observeGlassTabIndicator(
       rail,
-      '[role="tab"][aria-selected="true"]',
+      selectedSelector,
       revealTab,
       scrollHost,
     );
-  }, [railTarget]);
+    const stopSwipe = swipeEnabled
+      ? observeIslandSwipe(rail, '[role="tab"]', selectedSelector)
+      : undefined;
+    return () => {
+      stopSwipe?.();
+      stopIndicator();
+    };
+  }, [railTarget, swipeEnabled]);
 
-  return (
-    <TabRailTarget.Provider value={railTarget}>
-      <Tabs
-        {...props}
-        as={railTarget ? PortaledTabRail : props.as}
-        ref={railRef}
-        radius="full"
-        classNames={{
-          base: railTarget
-            ? "ui-glass-tabs__placeholder"
-            : "ui-glass-tabs glass-navigation glass-tab-viewport glass-transparent glass-transparent--scroll custom-scrollbar",
-          tabList: `ui-glass-tabs__list glass-tab-rail glass-navigation__indicator${animatePanel ? " ui-glass-tabs__list--animated" : ""}`,
-          tab: "ui-glass-tabs__tab glass-tab-rail__button glass-navigation__item",
-          cursor: "ui-glass-tabs__cursor",
-          tabContent: "ui-glass-tabs__label",
-          panel: `ui-glass-tabs__panel${animatePanel ? " ui-panel-reveal" : ""}`,
-        }}
-        disableCursorAnimation
-      />
-    </TabRailTarget.Provider>
+  const tabProps: TabsProps = {
+    ...props,
+    radius: "full",
+    classNames: {
+      base: `ui-glass-tabs ui-tab-rail--${railKind} glass-navigation glass-tab-viewport glass-transparent glass-transparent--scroll custom-scrollbar${swipeEnabled ? " ui-glass-tabs--swipe" : ""}`,
+      tabList: `ui-glass-tabs__list glass-tab-rail glass-navigation__indicator${animatePanel ? " ui-glass-tabs__list--animated" : ""}`,
+      tab: "ui-glass-tabs__tab glass-tab-rail__button glass-navigation__item",
+      cursor: "ui-glass-tabs__cursor",
+      tabContent: "ui-glass-tabs__label",
+      panel: `ui-glass-tabs__panel${animatePanel ? " ui-panel-reveal" : ""}`,
+    },
+    disableCursorAnimation: true,
+  };
+  return railTarget ? (
+    <PortaledTabs {...tabProps} target={railTarget} railRef={railRef} />
+  ) : (
+    <Tabs {...tabProps} ref={railRef} />
   );
 }

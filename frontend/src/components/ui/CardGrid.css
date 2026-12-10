@@ -1,5 +1,6 @@
 .ui-card-grid {
   --card-grid-max-columns: var(--card-grid-desktop-columns);
+  --card-grid-min-column-width: var(--card-grid-desktop-min-column-width);
   --card-grid-columns: 1;
   display: grid;
   grid-template-columns: repeat(var(--card-grid-columns), minmax(0, 1fr));
@@ -9,6 +10,7 @@
 }
 
 .ui-grid-card {
+  gap: var(--spacing-md);
   grid-column: span min(var(--card-size), var(--card-grid-columns));
   min-block-size: 0;
   block-size: 100%;
@@ -17,29 +19,73 @@
 
 .ui-grid-card > .container__header {
   align-items: flex-start;
+  /* Reserve the same header track for titles, emoji and the 40px mode rail. */
+  min-block-size: max(
+    calc(var(--button-height-compact) + 2 * var(--spacing-xs)),
+    var(--card-grid-header-size, 0px)
+  );
   flex: none;
 }
 
-/* glass-layout-clip: Only the body scrolls; its padded viewport leaves room for control focus and glass paint. */
 .ui-grid-card > .container__body {
   flex: 1;
   min-block-size: 0;
+  overflow: visible;
+  justify-content: flex-start;
+  gap: var(--spacing-xs);
+}
+/* glass-layout-clip: Oversized bodies scroll with room for focus rings and glass shadows. */
+.ui-grid-card > .container__body[data-scroll-needed] {
+  --container-scroll-clearance: var(--spacing-2xl);
+  --container-scroll-block-gap: var(--spacing-md);
   overflow: auto;
-  gap: var(--spacing-md);
 }
 
 .ui-grid-card > .container__footer {
   flex: none;
   margin-block-start: auto;
   flex-wrap: wrap;
+  gap: var(--card-footer-gap);
+}
+
+.ui-grid-card > .container__footer > * {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+@media (width > 960px) {
+  .ui-card-grid[data-grow-rows="true"] {
+    grid-auto-rows: auto;
+  }
+  .ui-card-grid[data-grow-rows="true"] > .ui-grid-card {
+    block-size: auto;
+  }
+  .ui-card-grid[data-grow-rows="true"] > .ui-grid-card > .container__body {
+    --container-scroll-clearance: 0px;
+    flex: 1 0 auto;
+    overflow: visible;
+  }
 }
 
 @media (max-width: 960px) {
   .ui-card-grid {
     --card-grid-max-columns: var(--card-grid-mobile-columns);
+    --card-grid-min-column-width: var(--card-grid-mobile-min-column-width);
+  }
+  .ui-card-grid[data-mobile-grow-rows="true"] {
+    grid-auto-rows: auto;
   }
   .ui-grid-card {
     grid-column: span min(var(--card-mobile-size), var(--card-grid-columns));
+  }
+  .ui-card-grid[data-mobile-grow-rows="true"] > .ui-grid-card {
+    block-size: auto;
+  }
+  .ui-card-grid[data-mobile-grow-rows="true"] > .ui-grid-card > .container__body {
+    --container-scroll-clearance: 0px;
+    flex: 1 0 auto;
+    overflow: visible;
   }
   .ui-card-grid .ui-grid-card > .container__footer > * {
     flex: 1 1 max-content;

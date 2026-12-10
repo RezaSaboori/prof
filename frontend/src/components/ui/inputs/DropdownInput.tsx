@@ -428,9 +428,6 @@ export const DropdownInput = forwardRef<
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => select(option)}
                   >
-                    <span className="ui-dropdown__check" aria-hidden="true">
-                      {selected ? "✓" : ""}
-                    </span>
                     {option.label}
                   </div>
                 );

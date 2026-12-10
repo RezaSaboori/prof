@@ -1,0 +1,28 @@
+/* glass-layout-clip: Keep saved tags in their own padded scrollport so drafts and remove controls are reachable. */
+.ui-tags--expandable .ui-tags__list {
+  --container-scroll-clearance: var(--spacing-md);
+  --container-scroll-block-gap: var(--spacing-sm);
+  --container-scroll-content-limit: 5rem;
+  align-content: flex-start;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.ui-tags--expandable .ui-tags__chip[data-control-size="micro"] {
+  --glass-button-size: calc(var(--button-height-micro) + var(--spacing-sm));
+  --glass-button-gap: var(--spacing-sm);
+  min-inline-size: var(--glass-button-size);
+  border-radius: var(--border-radius-md);
+}
+
+.ui-tags__chip > .ui-glass-button__inset {
+  align-items: flex-start;
+  border-radius: inherit;
+  text-align: start;
+}
+
+.ui-tags__chip .ui-glass-button__inset > span:first-child {
+  min-inline-size: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

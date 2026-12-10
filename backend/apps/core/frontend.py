@@ -16,7 +16,8 @@ def session_data(request):
         'authenticated': user.is_authenticated,
         'user': {'id': user.pk, 'email': user.email,
                  'displayName': user.first_name or user.username} if user.is_authenticated else None,
-        'urls': {'login': reverse('social:begin', args=['google-oauth2']),
+        'urls': {'login': reverse('authentication:login'),
+                 'google': reverse('social:begin', args=['google-oauth2']),
                  'logout': reverse('authentication:logout'), 'pin': reverse('core:pin')},
     }
 
@@ -50,7 +51,7 @@ def frontend_response(request, *, page='home', context=None):
         except (OSError, ValueError, KeyError) as exc:
             raise ImproperlyConfigured('React assets are missing. Run npm ci && npm run build in frontend/, or set VITE_DEV_SERVER_URL for development.') from exc
     titles = {'home': 'Prof - Your Autonomous Career Agent', 'dashboard': 'Dashboard – Prof',
-              'infos': 'Information – Prof', 'jobs': 'Jobs – Prof', 'pin': 'Access – Prof', 'login': 'Sign in – Prof'}
+              'infos': 'Information – Prof', 'jobs': 'Jobs – Prof', 'pin': 'Enter Pin – Prof', 'login': 'Sign In – Prof'}
     response = render(request, 'frontend.html', {'bootstrap': bootstrap, 'dev_url': dev_url,
                       'scripts': scripts, 'styles': styles, 'title': titles.get(page, 'Prof'),
                       'favicon_url': dev_url + '/prof.svg' if dev_url else static('frontend/prof.svg')})

@@ -47,6 +47,8 @@ staticfiles/
 # Environment variables
 .env
 .env.local
+/logs/*.json
+/logs/.failure-*
 
 # OS
 .DS_Store

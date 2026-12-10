@@ -4,6 +4,7 @@ import {
   type ElementType,
 } from "react";
 import type { ContainerVariant } from "./containerVariant";
+import { GlassButtonToneContext } from "./GlassButtonDefaults";
 export type SurfaceMaterial =
   | "black_glass"
   | "transparent_black_glass"
@@ -13,7 +14,10 @@ export type SurfaceMaterial =
   | "green-glass"
   | "indigo-glass"
   | "orange-glass"
-  | "red-glass";
+  | "amber-glass"
+  | "red-glass"
+  | "opal-glass"
+  | "frost-glass";
 type SurfaceProps = ComponentPropsWithoutRef<"section"> & {
   as?: ElementType;
   shell?: "container" | "card_container" | "modal_container" | "grid_container";
@@ -31,11 +35,20 @@ export const Surface = forwardRef<HTMLElement, SurfaceProps>(function Surface(
   },
   ref,
 ) {
-  return (
+  const surface = (
     <Tag
       {...props}
       ref={ref}
       className={`${shell} ${variant} ${material} ${className}`}
     />
+  );
+  return shell === "card_container" ? (
+    <GlassButtonToneContext.Provider
+      value={material.endsWith("-glass") ? "neutral" : "primary"}
+    >
+      {surface}
+    </GlassButtonToneContext.Provider>
+  ) : (
+    surface
   );
 });

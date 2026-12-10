@@ -13,9 +13,12 @@ export function useHero(ref: RefObject<HTMLElement>) {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     motion.addEventListener("change", restart);
     const hero = root.querySelector("#hero");
+    const header = document.querySelector(".prof-header");
     const updateHeader = () => {
       const threshold =
-        window.innerWidth <= 960 ? window.innerHeight * 0.5 : 80;
+        window.innerWidth <= 960
+          ? window.innerHeight * 0.5
+          : (header?.getBoundingClientRect().bottom ?? 0);
       document.documentElement.classList.toggle(
         "prof-header-on-hero",
         Boolean(hero && hero.getBoundingClientRect().bottom > threshold),

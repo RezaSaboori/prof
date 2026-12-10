@@ -1,13 +1,17 @@
-import { forwardRef, type ComponentPropsWithoutRef } from "react";
-import "../inputs.css";
+import {
+  forwardRef,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+} from "react";
+import { InputShell } from "./InputShell";
 
 export const SingleLineInput = forwardRef<
   HTMLInputElement,
-  ComponentPropsWithoutRef<"input">
->(function SingleLineInput({ className = "", ...props }, ref) {
+  ComponentPropsWithoutRef<"input"> & { trailingAction?: ReactNode }
+>(function SingleLineInput({ className = "", trailingAction, ...props }, ref) {
   return (
-    <span className="ui-input-shell">
+    <InputShell trailingAction={trailingAction}>
       <input {...props} ref={ref} className={`ui-input-field ${className}`} />
-    </span>
+    </InputShell>
   );
 });

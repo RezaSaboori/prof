@@ -7,7 +7,6 @@ import {
 } from "react-router-dom";
 import { bootstrap } from "./lib/bootstrap";
 import { SiteLayout, RouteError } from "./layouts/SiteLayout";
-import { AuthPage } from "./features/auth";
 import { Skeleton } from "./components/ui/Skeleton";
 import "./styles/globals.css";
 import "./styles/theme.css";
@@ -23,8 +22,8 @@ const router = createBrowserRouter([
     errorElement: <RouteError />,
     children: [
       { path: "/", element: <Landing /> },
-      { path: "/pin/", element: <AuthPage pin /> },
-      { path: "/auth/login/", element: <AuthPage /> },
+      { path: "/pin/", element: null },
+      { path: "/auth/login/", element: null },
       { path: "/dashboard/", element: protectedPage(null) },
       {
         path: "/dashboard/infos/",
@@ -70,7 +69,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         </div>
       }
     >
-      <RouterProvider router={router} />
+      <RouterProvider router={router} future={{ v7_startTransition: true }} />
     </Suspense>
   </React.StrictMode>,
 );

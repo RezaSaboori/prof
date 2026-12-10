@@ -1,80 +1,143 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useDashboardSearch } from "../dashboard/DashboardSearchContext";
 import { useResource } from "@/lib/useResource";
-import { errorMessage, post } from "@/lib/api";
-import { GlassCard } from "@/components/ui/GlassCard";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { SelectInput } from "@/components/ui/inputs/SelectInput";
-import { Field } from "@/components/ui/Field";
 import { StatusMessage } from "@/components/ui/StatusMessage";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { Dialog } from "@/components/ui/Dialog";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DocumentDialog } from "./DocumentDialog";
-import { MarkdownPreview } from "./MarkdownPreview";
+import { JobCard } from "./JobCard";
+import { JobDetailsDialog } from "./JobDetailsDialog";
+import { JobIcon } from "./JobIcon";
+import { JobMasonry } from "./JobMasonry";
+import { useJobActions } from "./useJobActions";
 import type { DocumentField, Job } from "./types";
 import "./jobs.css";
-export default function JobsPage() {
-  const resource = useResource<{ jobs: Job[] }>("/dashboard/api/jobs/"),
-    [sort, setSort] = useState("score"),
-    [showHidden, setShowHidden] = useState(false),
-    [details, setDetails] = useState<Job>(),
-    [document, setDocument] = useState<{ job: Job; field: DocumentField }>(),
-    [action, setAction] = useState<{ job: Job; type: "unlock" | "decline" }>(),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const lock = useRef(false);
+
+const jobSortOptions = [
+  { value: "score", label: "Score" },
+  { value: "salary", label: "Average Salary" },
+  { value: "date", label: "Date" },
+];
+
+export default function JobsPage({ active = true }: { active?: boolean }) {
+  const search = useDashboardSearch();
+  const acknowledgeResults = search.acknowledgeResults;
+  const resource = useResource<{ jobs: Job[] }>(
+    `/dashboard/api/jobs/?request=${search.run.id || ""}&results=${search.run.result_ids?.join(",") || ""}`,
+  );
+  const [sort, setSort] = useState("score");
+  const [showHidden, setShowHidden] = useState(false);
+  const [details, setDetails] = useState<{
+    job: Job;
+    kind: "analysis" | "company";
+    open: boolean;
+  }>();
+  const [documentSelection, setDocument] = useState<{
+    job: Job;
+    field: DocumentField;
+    open: boolean;
+    session: number;
+  }>();
+  const hiddenToggle = useRef<HTMLButtonElement>(null);
+  const focusJob = useRef<{ id: Job["id"]; target: "unlocked" | "declined" }>();
+  const results = useRef<HTMLDivElement>(null);
+  const actions = useJobActions(resource.reload, (id, paid) => {
+    const card = results.current?.querySelector(
+      `[data-job-id="${CSS.escape(String(id))}"]`,
+    );
+    if (card?.contains(document.activeElement)) {
+      focusJob.current = { id, target: paid === 1 ? "unlocked" : "declined" };
+    }
+    resource.setData(
+      (current) =>
+        current && {
+          jobs: current.jobs.map((job) =>
+            job.id === id ? { ...job, paid } : job,
+          ),
+        },
+    );
+  });
   const jobs = useMemo(
     () =>
-      [...(resource.data?.jobs || [])]
-        .filter((j) => showHidden || (j.paid !== 2 && j.is_available))
-        .sort((a, b) =>
-          sort === "date"
-            ? (b.date_posted_sort || "").localeCompare(a.date_posted_sort || "")
-            : sort === "salary"
-              ? salary(b.salary) - salary(a.salary)
-              : Number(b.score || 0) - Number(a.score || 0),
-        ),
-    [resource.data, sort, showHidden],
+      [...(resource.data?.jobs || [])].sort((a, b) => {
+        if (sort === "date")
+          return (
+            (Date.parse(b.date_posted_sort || "") || 0) -
+            (Date.parse(a.date_posted_sort || "") || 0)
+          );
+        if (sort === "salary") return salary(b.salary) - salary(a.salary);
+        return Number(b.score || 0) - Number(a.score || 0);
+      }),
+    [resource.data, sort],
   );
-  const act = async () => {
-    if (!action || lock.current) return;
-    lock.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      await post(`/dashboard/api/jobs/${action.type}/`, { id: action.job.id });
-      setAction(undefined);
-      await resource.reload();
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
-  };
+
+  useEffect(() => {
+    if (active && resource.data && !resource.pending && !resource.error)
+      void acknowledgeResults(resource.data.jobs.map(({ id }) => id)).catch(
+        () => undefined,
+      );
+  }, [
+    active,
+    resource.data,
+    resource.pending,
+    resource.error,
+    acknowledgeResults,
+  ]);
+
+  useEffect(() => {
+    const selected = focusJob.current;
+    if (!selected) return;
+    focusJob.current = undefined;
+    if (selected.target === "declined") hiddenToggle.current?.focus();
+    else
+      results.current
+        ?.querySelector<HTMLButtonElement>(
+          `[data-job-id="${CSS.escape(String(selected.id))}"] footer button`,
+        )
+        ?.focus();
+  }, [jobs]);
+
+  const renderCard = (job: Job) => (
+    <div key={job.id} data-job-id={job.id}>
+      <JobCard
+        job={job}
+        pending={actions.pending[job.id]}
+        error={actions.errors[job.id]}
+        onAction={(action) => void actions.act(job.id, action)}
+        onDetails={(kind) => setDetails({ job, kind, open: true })}
+        onDocument={(field) =>
+          setDocument((current) => ({
+            job,
+            field,
+            open: true,
+            session: (current?.session ?? 0) + 1,
+          }))
+        }
+      />
+    </div>
+  );
+  const available = jobs.filter((job) => job.is_available && job.paid !== 2);
+  const declined = jobs.filter((job) => job.is_available && job.paid === 2);
+  const expired = jobs.filter((job) => !job.is_available);
+
   return (
-    <div className="page-content ui-stack">
+    <div className="page-content ui-stack jobs-page">
       <div className="jobs-heading">
         <h1>Your Jobs</h1>
-        <Field label="Sort jobs">
+        <p>Your processed job applications</p>
+      </div>
+      {jobs.length > 0 && (
+        <div className="jobs-toolbar">
           <SelectInput
             value={sort}
             onChange={setSort}
-            options={[
-              { value: "score", label: "Score" },
-              { value: "salary", label: "Average Salary" },
-              { value: "date", label: "Date" },
-            ]}
+            options={jobSortOptions}
+            selectedLabel={`Sort by: ${jobSortOptions.find(({ value }) => value === sort)?.label ?? jobSortOptions[0].label}`}
           />
-        </Field>
-        <GlassButton
-          aria-pressed={showHidden}
-          onPress={() => setShowHidden(!showHidden)}
-        >
-          {showHidden ? "Hide" : "Show"} declined/expired jobs
-        </GlassButton>
-      </div>
-      {resource.pending && <Skeleton label="Loading jobs" />}
+        </div>
+      )}
+      {resource.pending && !resource.data && <Skeleton label="Loading jobs" />}
       {resource.error && (
         <>
           <StatusMessage error>{resource.error}</StatusMessage>
@@ -83,175 +146,64 @@ export default function JobsPage() {
           </GlassButton>
         </>
       )}
-      {error && <StatusMessage error>{error}</StatusMessage>}
       {!resource.pending && !resource.error && jobs.length === 0 && (
         <StatusMessage>
           No jobs to show yet. Start a search from your dashboard.
         </StatusMessage>
       )}
-      <div className="jobs-grid">
-        {jobs.map((job) => (
-          <GlassCard
-            key={job.id}
-            variant="container_compact_4xl"
-            className={`prof-job${job.paid === 1 ? " opal-glass" : ""}`}
-            heading={
-              <div className="job-heading">
-                <CompanyLogo job={job} />
-                <div>
-                  <h2>{job.company}</h2>
-                  <small>{job.date_posted_display}</small>
-                </div>
-                <GlassButton
-                  density="compact"
-                  aria-label={`View analysis for ${job.title}`}
-                  onPress={() => setDetails(job)}
-                >
-                  Info
-                </GlassButton>
-              </div>
-            }
-            footer={
-              <>
-                {job.paid === 1 ? (
-                  <>
-                    <GlassButton
-                      onPress={() =>
-                        setDocument({ job, field: "cover_letter" })
-                      }
-                    >
-                      Cover Letter
-                    </GlassButton>
-                    <GlassButton
-                      onPress={() => setDocument({ job, field: "resume" })}
-                    >
-                      Resume
-                    </GlassButton>
-                  </>
-                ) : (
-                  <>
-                    <GlassButton
-                      color="primary"
-                      isDisabled={!job.is_available}
-                      onPress={() => setAction({ job, type: "unlock" })}
-                    >
-                      Unlock
-                    </GlassButton>
-                    <GlassButton
-                      isDisabled={!job.is_available || job.paid === 2}
-                      onPress={() => setAction({ job, type: "decline" })}
-                    >
-                      {!job.is_available
-                        ? "Not Available Anymore"
-                        : job.paid === 2
-                          ? "Declined"
-                          : "Decline"}
-                    </GlassButton>
-                  </>
-                )}
-              </>
-            }
-          >
-            <h3>{job.title}</h3>
-            <p>{job.location}</p>
-            <p>{job.salary || "Salary not specified"}</p>
-            {job.applicants_display && <small>{job.applicants_display}</small>}
-            <h4>{job.qualifications_title || "Qualifications"}</h4>
-            <div className="job-description">
-              <MarkdownPreview text={job.qualifications_text || ""} />
-            </div>
-            {job.link && (
-              <a href={safeURL(job.link)} target="_blank" rel="noreferrer">
-                Open job source ↗
-              </a>
-            )}
-          </GlassCard>
-        ))}
-      </div>
-      <Dialog
-        isOpen={Boolean(details)}
-        onClose={() => setDetails(undefined)}
-        title="Job analysis"
-        size="3xl"
-      >
-        {details && (
-          <>
-            <h3>{details.title}</h3>
-            <MarkdownPreview
-              text={details.score_analysis || "No analysis is available."}
-            />
-            {Object.entries(details.company_research_content || {}).map(
-              ([key, value]) => (
-                <section key={key}>
-                  <h3>{key.replaceAll("_", " ")}</h3>
-                  <MarkdownPreview
-                    text={
-                      typeof value === "string"
-                        ? value
-                        : JSON.stringify(value, null, 2)
-                    }
-                  />
-                </section>
-              ),
-            )}
-          </>
+      <div className="jobs-results" ref={results}>
+        {available.length > 0 && (
+          <JobMasonry sort={sort}>{available.map(renderCard)}</JobMasonry>
         )}
-      </Dialog>
-      <ConfirmDialog
-        open={Boolean(action)}
-        title={action?.type === "unlock" ? "Unlock job" : "Decline job"}
-        message={
-          action?.type === "unlock"
-            ? "Unlock the application documents for this job?"
-            : "Move this job to your declined jobs?"
+        {(declined.length > 0 || expired.length > 0) && (
+          <GlassButton
+            ref={hiddenToggle}
+            className="jobs-hidden-toggle"
+            color="neutral"
+            aria-expanded={showHidden}
+            onPress={() => setShowHidden(!showHidden)}
+          >
+            {showHidden ? "Hide" : "Show"} declined/expired jobs{" "}
+            <JobIcon name="chevron" />
+          </GlassButton>
+        )}
+        {showHidden && declined.length > 0 && (
+          <JobMasonry sort={sort}>{declined.map(renderCard)}</JobMasonry>
+        )}
+        {showHidden && expired.length > 0 && (
+          <JobMasonry sort={sort}>{expired.map(renderCard)}</JobMasonry>
+        )}
+      </div>
+      <JobDetailsDialog
+        selection={details}
+        onClose={() =>
+          setDetails((current) => current && { ...current, open: false })
         }
-        busy={busy}
-        onCancel={() => {
-          if (!busy) setAction(undefined);
-        }}
-        onConfirm={() => void act()}
       />
-      {document && (
+      {documentSelection && (
         <DocumentDialog
-          key={`${document.job.id}-${document.field}`}
-          {...document}
-          onClose={() => setDocument(undefined)}
+          key={documentSelection.session}
+          job={documentSelection.job}
+          field={documentSelection.field}
+          open={documentSelection.open}
+          onClose={() =>
+            setDocument((current) => current && { ...current, open: false })
+          }
           onSaved={() => void resource.reload()}
         />
       )}
     </div>
   );
 }
-function safeURL(value: string) {
-  try {
-    const url = new URL(value);
-    return ["http:", "https:"].includes(url.protocol) ? url.href : undefined;
-  } catch {
-    return undefined;
-  }
-}
+
 function salary(value?: string) {
-  const numbers =
+  const amounts =
     (value || "")
       .replaceAll(",", "")
-      .match(/\d+(?:\.\d+)?/g)
-      ?.map(Number) || [];
-  return numbers.length
-    ? numbers.reduce((a, b) => a + b, 0) / numbers.length
+      .match(/\d+(?:\.\d+)?\s*k?/gi)
+      ?.map((amount) => parseFloat(amount) * (/k$/i.test(amount) ? 1000 : 1)) ||
+    [];
+  return amounts.length
+    ? amounts.reduce((total, amount) => total + amount, 0) / amounts.length
     : 0;
-}
-function CompanyLogo({ job }: { job: Job }) {
-  const { data } = useResource<{ url: string }>(
-    `/dashboard/api/company-logo/?link=${encodeURIComponent(job.link || "")}`,
-  );
-  const [failed, setFailed] = useState(false);
-  return (
-    <span className="company-logo glass container_standard_xl">
-      {data?.url && !failed ? (
-        <img src={safeURL(data.url)} alt="" onError={() => setFailed(true)} />
-      ) : (
-        job.company?.[0]
-      )}
-    </span>
-  );
 }

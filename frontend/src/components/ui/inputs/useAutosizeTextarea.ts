@@ -13,16 +13,22 @@ export function useAutosizeTextarea(
   ref: RefObject<HTMLTextAreaElement>,
   value: string,
   enabled: boolean,
+  onMeasure?: (field: HTMLTextAreaElement) => void,
 ) {
   useLayoutEffect(() => {
-    if (enabled && ref.current) fitTextarea(ref.current);
-  }, [ref, value, enabled]);
+    if (!enabled || !ref.current) return;
+    fitTextarea(ref.current);
+    onMeasure?.(ref.current);
+  }, [ref, value, enabled, onMeasure]);
 
   useLayoutEffect(() => {
     const field = ref.current;
     if (!enabled || !field) return;
 
-    const measure = () => fitTextarea(field);
+    const measure = () => {
+      fitTextarea(field);
+      onMeasure?.(field);
+    };
     let width = field.offsetWidth;
     const observer = new ResizeObserver(() => {
       if (field.offsetWidth === width) return;
@@ -39,5 +45,5 @@ export function useAutosizeTextarea(
       touchSizing.removeEventListener("change", measure);
       document.fonts?.removeEventListener("loadingdone", measure);
     };
-  }, [ref, enabled]);
+  }, [ref, enabled, onMeasure]);
 }

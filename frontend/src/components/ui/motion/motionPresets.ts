@@ -64,7 +64,7 @@ const surface: Variants = {
 
 const dialog: Variants = {
   enter: { opacity: 1, transition: { duration: 0 } },
-  exit: { opacity: 0, transition: { duration: 0.18, ease: "easeIn" } },
+  exit: { opacity: 0, transition: { duration: 0.12, ease: "easeOut" } },
 };
 
 const notification: Variants = {

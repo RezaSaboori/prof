@@ -1,13 +1,33 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { bootstrap } from "@/lib/bootstrap";
 import { useHero } from "./useHero";
 import { GlassLink } from "@/components/ui/GlassLink";
+import { GlassButton } from "@/components/ui/GlassButton";
+import { LandingCard, LandingCardLabel } from "./LandingCard";
 import "./landing.css";
 import "./hero.css";
 export default function LandingPage() {
   const root = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const { key, state } = useLocation();
+  const landingSection = state?.landingSection;
   useHero(root);
-  const cta = bootstrap.authenticated ? "/dashboard/" : bootstrap.urls.login;
+  useEffect(() => {
+    if (!landingSection) return;
+    const section = document.getElementById(landingSection);
+    if (!section || !root.current?.contains(section)) return;
+    const header = document.querySelector(".prof-header");
+    const desktop = window.matchMedia("(width > 960px)").matches;
+    const clearance = desktop
+      ? (header?.getBoundingClientRect().bottom ?? 0)
+      : 0;
+    section.focus({ preventScroll: true });
+    window.scrollTo({
+      top: window.scrollY + section.getBoundingClientRect().top - clearance,
+    });
+  }, [key, landingSection]);
+  const cta = bootstrap.authenticated ? "/dashboard/" : bootstrap.urls.google;
   return (
     <div ref={root} className="landing-page-body">
       <div className="page-shell">
@@ -161,19 +181,28 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <a
-              href="#problem"
+            <GlassButton
+              color="blackTransparent"
               className="hero-scroll-indicator"
-              aria-label="Read more"
+              onPress={() =>
+                navigate("/", {
+                  replace: true,
+                  state: { landingSection: "problem" },
+                })
+              }
             >
               <span className="hero-scroll-indicator__text">
                 Read more
                 <i className="fa-solid fa-chevron-down" aria-hidden="true"></i>
               </span>
-            </a>
+            </GlassButton>
           </section>
 
-          <section className="section problem-section" id="problem">
+          <section
+            className="section problem-section"
+            id="problem"
+            tabIndex={-1}
+          >
             <div className="section-inner">
               <h2 className="section-title">
                 Every Day You Apply Manually,
@@ -198,29 +227,42 @@ export default function LandingPage() {
               </p>
 
               <div className="stat-strip">
-                <div className="stat-card glass card_container container_standard_6xl">
-                  <span className="stat-number">75%</span>
+                <LandingCard
+                  className="stat-card"
+                  variant="container_standard_6xl"
+                  title={<span className="stat-number">75%</span>}
+                >
                   <span className="stat-label">
                     of resumes rejected by ATS before a human reads them
                   </span>
-                </div>
-                <div className="stat-card glass card_container container_standard_6xl">
-                  <span className="stat-number">48hrs</span>
+                </LandingCard>
+                <LandingCard
+                  className="stat-card"
+                  variant="container_standard_6xl"
+                  title={<span className="stat-number">48hrs</span>}
+                >
                   <span className="stat-label">
                     average window before a competitive role is filled
                   </span>
-                </div>
-                <div className="stat-card glass card_container container_standard_6xl">
-                  <span className="stat-number">3+ hours</span>
+                </LandingCard>
+                <LandingCard
+                  className="stat-card"
+                  variant="container_standard_6xl"
+                  title={<span className="stat-number">3+ hours</span>}
+                >
                   <span className="stat-label">
                     wasted per manual application attempt
                   </span>
-                </div>
+                </LandingCard>
               </div>
             </div>
           </section>
 
-          <section className="section solution-section" id="solution">
+          <section
+            className="section solution-section"
+            id="solution"
+            tabIndex={-1}
+          >
             <div className="section-inner">
               <h2 className="section-title">
                 Your Private Executive Recruitment Firm.
@@ -249,9 +291,11 @@ export default function LandingPage() {
               </h3>
 
               <div className="steps-grid">
-                <div className="step-card glass card_container container_standard_6xl">
-                  <span className="step-number">01</span>
-                  <h3 className="step-title">Upload Your Blueprint</h3>
+                <LandingCard
+                  className="step-card"
+                  title="Upload Your Blueprint"
+                  icon={<span className="step-number">01</span>}
+                >
                   <p className="step-body">
                     Drop your existing resume into Prof. That is the only thing
                     we ask you to do manually. Our intelligence layer reads your
@@ -259,11 +303,13 @@ export default function LandingPage() {
                     name, professional title, location, skills, years of
                     experience, education, and industry positioning.
                   </p>
-                </div>
+                </LandingCard>
 
-                <div className="step-card glass card_container container_standard_6xl">
-                  <span className="step-number">02</span>
-                  <h3 className="step-title">Confirm Your Profile</h3>
+                <LandingCard
+                  className="step-card"
+                  title="Confirm Your Profile"
+                  icon={<span className="step-number">02</span>}
+                >
                   <p className="step-body">
                     Before anything is deployed, Prof surfaces a clean summary
                     of what it learned about you and asks you to confirm or
@@ -271,11 +317,13 @@ export default function LandingPage() {
                     system architecture work or de-emphasize your early-career
                     roles. Then approve, and your agent goes live.
                   </p>
-                </div>
+                </LandingCard>
 
-                <div className="step-card glass card_container container_standard_6xl">
-                  <span className="step-number">03</span>
-                  <h3 className="step-title">Receive Your First Match Free</h3>
+                <LandingCard
+                  className="step-card"
+                  title="Receive Your First Match Free"
+                  icon={<span className="step-number">03</span>}
+                >
                   <p className="step-body">
                     Prof delivers your first high-fit job opportunity with a
                     full application package: a tailored ATS-optimized resume, a
@@ -284,7 +332,7 @@ export default function LandingPage() {
                     exactly what executive-grade looks like, you purchase that
                     package. Everything after that runs on your terms.
                   </p>
-                </div>
+                </LandingCard>
               </div>
             </div>
           </section>
@@ -298,8 +346,10 @@ export default function LandingPage() {
               </h2>
 
               <div className="features-grid">
-                <article className="feature-card glass card_container container_standard_6xl">
-                  <div className="feature-icon">
+                <LandingCard
+                  className="feature-card"
+                  title="Only Roles That Actually Fit You."
+                  icon={
                     <svg
                       viewBox="0 0 24 24"
                       fill="none"
@@ -310,10 +360,13 @@ export default function LandingPage() {
                       <circle cx="11" cy="11" r="8"></circle>
                       <path d="m21 21-4.3-4.3"></path>
                     </svg>
-                  </div>
-                  <h3 className="feature-title">
-                    Only Roles That Actually Fit You.
-                  </h3>
+                  }
+                  footer={
+                    <LandingCardLabel className="feature-tag">
+                      No more irrelevant applications
+                    </LandingCardLabel>
+                  }
+                >
                   <p className="feature-body">
                     Prof's background agents continuously scan enterprise job
                     boards and source directly from LinkedIn, parsing job
@@ -321,13 +374,12 @@ export default function LandingPage() {
                     algorithmically against your career profile. Your dashboard
                     only shows signal - never noise.
                   </p>
-                  <span className="feature-tag">
-                    No more irrelevant applications
-                  </span>
-                </article>
+                </LandingCard>
 
-                <article className="feature-card glass card_container container_standard_6xl">
-                  <div className="feature-icon">
+                <LandingCard
+                  className="feature-card"
+                  title="Documents That Look Like a Hired Designer Made Them."
+                  icon={
                     <svg
                       viewBox="0 0 24 24"
                       fill="none"
@@ -338,10 +390,13 @@ export default function LandingPage() {
                       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                       <polyline points="14 2 14 8 20 8"></polyline>
                     </svg>
-                  </div>
-                  <h3 className="feature-title">
-                    Documents That Look Like a Hired Designer Made Them.
-                  </h3>
+                  }
+                  footer={
+                    <LandingCardLabel className="feature-tag">
+                      Documents that pass machines and impress humans
+                    </LandingCardLabel>
+                  }
+                >
                   <p className="feature-body">
                     Forget generic templates and exported Word documents. Prof's
                     document engine rewrites your resume and cover letter with
@@ -350,13 +405,12 @@ export default function LandingPage() {
                     professional LaTeX typesetter, producing crisp, perfectly
                     spaced PDF documents.
                   </p>
-                  <span className="feature-tag">
-                    Documents that pass machines and impress humans
-                  </span>
-                </article>
+                </LandingCard>
 
-                <article className="feature-card glass card_container container_standard_6xl">
-                  <div className="feature-icon">
+                <LandingCard
+                  className="feature-card"
+                  title="Skip the Application Portal. Go Straight to the Hiring Manager."
+                  icon={
                     <svg
                       viewBox="0 0 24 24"
                       fill="none"
@@ -369,11 +423,13 @@ export default function LandingPage() {
                       <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
                       <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                     </svg>
-                  </div>
-                  <h3 className="feature-title">
-                    Skip the Application Portal. Go Straight to the Hiring
-                    Manager.
-                  </h3>
+                  }
+                  footer={
+                    <LandingCardLabel className="feature-tag">
+                      Turn cold applications into warm conversations
+                    </LandingCardLabel>
+                  }
+                >
                   <p className="feature-body">
                     Prof analyzes the target company's org structure, identifies
                     the department you would join, and constructs advanced
@@ -381,13 +437,12 @@ export default function LandingPage() {
                     and relevant team leads on LinkedIn. It validates their
                     current employment and flags mutual connection points.
                   </p>
-                  <span className="feature-tag">
-                    Turn cold applications into warm conversations
-                  </span>
-                </article>
+                </LandingCard>
 
-                <article className="feature-card glass card_container container_standard_6xl">
-                  <div className="feature-icon">
+                <LandingCard
+                  className="feature-card"
+                  title="Messages That Get Replied To."
+                  icon={
                     <svg
                       viewBox="0 0 24 24"
                       fill="none"
@@ -397,10 +452,13 @@ export default function LandingPage() {
                     >
                       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                     </svg>
-                  </div>
-                  <h3 className="feature-title">
-                    Messages That Get Replied To.
-                  </h3>
+                  }
+                  footer={
+                    <LandingCardLabel className="feature-tag">
+                      Ultra-personalized, zero-fluff cold outreach
+                    </LandingCardLabel>
+                  }
+                >
                   <p className="feature-body">
                     Every outreach message Prof writes is engineered, not
                     templated. It opens with a specific mutual anchor point,
@@ -408,15 +466,16 @@ export default function LandingPage() {
                     lowest-friction possible ask: a 10-minute call. No pitch
                     decks. No resumes attached.
                   </p>
-                  <span className="feature-tag">
-                    Ultra-personalized, zero-fluff cold outreach
-                  </span>
-                </article>
+                </LandingCard>
               </div>
             </div>
           </section>
 
-          <section className="section pricing-section" id="pricing">
+          <section
+            className="section pricing-section"
+            id="pricing"
+            tabIndex={-1}
+          >
             <div className="section-inner">
               <h2 className="section-title">
                 We Do All the Work First.
@@ -439,46 +498,59 @@ export default function LandingPage() {
 
               <h3 className="section-subtitle">Pricing Tiers</h3>
               <div className="pricing-tiers">
-                <div className="tier-card glass card_container container_standard_6xl">
-                  <div className="tier-header">First Match</div>
-                  <div className="tier-price">
-                    <span className="tier-amount">9$</span>
-                  </div>
-                  <div className="tier-footer">
-                    <span className="tier-per">Price per role</span>
-                  </div>
-                </div>
+                <LandingCard
+                  className="tier-card"
+                  title="First Match"
+                  footer={
+                    <LandingCardLabel className="tier-per">
+                      Price per role
+                    </LandingCardLabel>
+                  }
+                >
+                  <span className="tier-amount">9$</span>
+                </LandingCard>
 
-                <div className="tier-card glass card_container container_standard_6xl">
-                  <div className="tier-header">5-Role</div>
-                  <div className="tier-price">
-                    <span className="tier-amount">39$</span>
-                  </div>
-                  <div className="tier-footer">
-                    <span className="tier-per">7.80$/role</span>
-                  </div>
-                </div>
+                <LandingCard
+                  className="tier-card"
+                  title="5-Role"
+                  footer={
+                    <LandingCardLabel className="tier-per">
+                      7.80$/role
+                    </LandingCardLabel>
+                  }
+                >
+                  <span className="tier-amount">39$</span>
+                </LandingCard>
 
-                <div className="tier-card blue-glass tier-popular card_container container_standard_6xl">
-                  <span className="tier-badge">Most Popular</span>
-                  <div className="tier-header">15-Role</div>
-                  <div className="tier-price">
-                    <span className="tier-amount">99$</span>
-                  </div>
-                  <div className="tier-footer">
-                    <span className="tier-per">~6.60$/role</span>
-                  </div>
-                </div>
+                <LandingCard
+                  className="tier-card tier-popular"
+                  material="blue-glass"
+                  title="15-Role"
+                  badge={
+                    <span className="tier-badge glass-transparent">
+                      Most Popular
+                    </span>
+                  }
+                  footer={
+                    <LandingCardLabel className="tier-per" neutral>
+                      ~6.60$/role
+                    </LandingCardLabel>
+                  }
+                >
+                  <span className="tier-amount">99$</span>
+                </LandingCard>
 
-                <div className="tier-card glass card_container container_standard_6xl">
-                  <div className="tier-header">30-Role</div>
-                  <div className="tier-price">
-                    <span className="tier-amount">179$</span>
-                  </div>
-                  <div className="tier-footer">
-                    <span className="tier-per">~5.97$/role</span>
-                  </div>
-                </div>
+                <LandingCard
+                  className="tier-card"
+                  title="30-Role"
+                  footer={
+                    <LandingCardLabel className="tier-per">
+                      ~5.97$/role
+                    </LandingCardLabel>
+                  }
+                >
+                  <span className="tier-amount">179$</span>
+                </LandingCard>
               </div>
             </div>
           </section>
@@ -492,8 +564,10 @@ export default function LandingPage() {
               </h2>
 
               <div className="persona-grid">
-                <div className="persona-card glass card_container container_standard_6xl">
-                  <span className="persona-label">The Senior Technologist</span>
+                <LandingCard
+                  className="persona-card"
+                  title="The Senior Technologist"
+                >
                   <p className="persona-quote">
                     I know my market value. I just do not have six hours a week
                     to prove it to ATS systems.
@@ -502,12 +576,12 @@ export default function LandingPage() {
                     Engineering leads, principal engineers, and CTOs targeting
                     $180K+ roles at Series C companies or enterprise firms.
                   </p>
-                </div>
+                </LandingCard>
 
-                <div className="persona-card glass card_container container_standard_6xl">
-                  <span className="persona-label">
-                    The MBA Candidate in Transition
-                  </span>
+                <LandingCard
+                  className="persona-card"
+                  title="The MBA Candidate in Transition"
+                >
                   <p className="persona-quote">
                     I am transitioning industries and need every application to
                     tell a precise, compelling story.
@@ -516,10 +590,12 @@ export default function LandingPage() {
                     MBA graduates and career-switchers entering finance,
                     consulting, or tech leadership for the first time.
                   </p>
-                </div>
+                </LandingCard>
 
-                <div className="persona-card glass card_container container_standard_6xl">
-                  <span className="persona-label">The Mid-Level Executive</span>
+                <LandingCard
+                  className="persona-card"
+                  title="The Mid-Level Executive"
+                >
                   <p className="persona-quote">
                     I am at a Director level but want VP-track roles. The gap is
                     positioning, not experience.
@@ -528,7 +604,7 @@ export default function LandingPage() {
                     Directors and VPs navigating upward transitions where
                     framing and network access are the deciding factors.
                   </p>
-                </div>
+                </LandingCard>
               </div>
             </div>
           </section>

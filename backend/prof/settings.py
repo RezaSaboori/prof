@@ -1,6 +1,7 @@
 import sys, os
 from pathlib import Path
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BASE_DIR.parent
@@ -19,11 +20,13 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
+    # App commands take precedence over staticfiles' runserver. Our command
+    # subclasses it, preserving static serving while owning the local worker.
+    'apps.dashboard',
     'django.contrib.staticfiles',
     'social_django',        # ← new
     'apps.core',
     'apps.landing_page',
-    'apps.dashboard',
     'apps.authentication',
 ]
 
@@ -73,6 +76,8 @@ BRANDFETCH_CLIENT_ID = "1idEEGGN6lu7WKnQYIe"
 
 # ── Google OAuth 2.0 ───────────────────────────────────────────────
 SOCIAL_AUTH_GOOGLE_OAUTH2_AUTH_EXTRA_ARGUMENTS = {'prompt': 'select_account'}
+SOCIAL_AUTH_STRATEGY = 'apps.authentication.strategy.ProfSocialStrategy'
+SOCIAL_AUTH_GOOGLE_OAUTH2_FIELDS_STORED_IN_SESSION = ['remember']
 SOCIAL_AUTH_GOOGLE_OAUTH2_KEY    = os.getenv('GOOGLE_CLIENT_ID', '')
 SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = os.getenv('GOOGLE_CLIENT_SECRET', '')
 SOCIAL_AUTH_GOOGLE_OAUTH2_SCOPE = [
@@ -114,6 +119,8 @@ N8N_CF_ACCESS_CLIENT_ID = os.getenv('N8N_CF_ACCESS_CLIENT_ID', '')
 N8N_CF_ACCESS_CLIENT_SECRET = os.getenv('N8N_CF_ACCESS_CLIENT_SECRET', '')
 N8N_MENTOR_WORKFLOW_ID = os.getenv('N8N_MENTOR_WORKFLOW_ID', 'JA18zduPz7acBQCaYwenZ')
 N8N_SEARCH_WORKFLOW_ID = os.getenv('N8N_SEARCH_WORKFLOW_ID', 'W5wVCLSPTQivJpxK')
+RESUME_EXECUTION_TRACKING = os.getenv('RESUME_EXECUTION_TRACKING', 'false').lower() == 'true'
+N8N_RESUME_WORKFLOW_ID = os.getenv('N8N_RESUME_WORKFLOW_ID', '')
 N8N_GATEWAY_URL_SEARCH = os.getenv('N8N_GATEWAY_URL_SEARCH', 'https://n8n.proflab.us/webhook/search')
 N8N_GATEWAY_SECRET_HEADER_NAME_SEARCH = os.getenv('N8N_GATEWAY_SECRET_HEADER_NAME_SEARCH', 'Search-Workflow-Secret')
 N8N_GATEWAY_SECRET_HEADER_VALUE_SEARCH = os.getenv('N8N_GATEWAY_SECRET_HEADER_VALUE_SEARCH', '')
@@ -153,6 +160,13 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+# Dispatch readiness is verified by Django from credentials, worker health,
+# the published workflow's correlation metadata and the atomic wallet RPC.
+WORKFLOW_WORKER_AUTOSTART = os.getenv('WORKFLOW_WORKER_AUTOSTART', 'false').lower() == 'true'
+WORKFLOW_WORKER_INTERVAL = int(os.getenv('WORKFLOW_WORKER_INTERVAL', '30'))
+WORKFLOW_WORKER_MAX_AGE = int(os.getenv('WORKFLOW_WORKER_MAX_AGE', '90'))
+if not 0 < WORKFLOW_WORKER_INTERVAL < WORKFLOW_WORKER_MAX_AGE:
+    raise ImproperlyConfigured('Worker interval must be positive and shorter than its heartbeat maximum age.')
 LOGIN_URL = 'authentication:login'
 LOGIN_REDIRECT_URL = 'dashboard:index'
 LOGOUT_REDIRECT_URL = 'landing_page:home'

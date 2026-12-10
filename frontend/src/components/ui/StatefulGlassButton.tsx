@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode, type Ref } from "react";
+import { GlassButtonToneContext } from "./GlassButtonDefaults";
 import { GlassButton, type GlassButtonProps } from "./GlassButton";
 import {
   glassButtonSurfaces,
@@ -17,10 +18,12 @@ type StatefulGlassButtonProps = Pick<
   | "onPress"
   | "size"
   | "type"
+  | "title"
   | "variant"
 > & {
   color?: GlassButtonTone;
   label: string;
+  buttonRef?: Ref<HTMLButtonElement>;
   accessibleLabel?: string;
   state: string;
   icon?: ReactNode;
@@ -30,6 +33,7 @@ type StatefulGlassButtonProps = Pick<
 
 export function StatefulGlassButton({
   label,
+  buttonRef,
   accessibleLabel = label,
   state,
   icon,
@@ -45,11 +49,14 @@ export function StatefulGlassButton({
     state,
   );
   const unavailable = busy || disabled;
+  const defaultTone = useContext(GlassButtonToneContext);
+  color = color ?? defaultTone;
   const toneClass = color ? ` ui-state-button--${color}` : "";
 
   return (
     <GlassButton
       {...props}
+      ref={buttonRef}
       aria-label={accessibleLabel}
       aria-busy={busy || undefined}
       aria-disabled={unavailable || undefined}
@@ -75,7 +82,7 @@ export function StatefulGlassButton({
           className="ui-state-button__content"
         >
           {icon}
-          <span>{label}</span>
+          {label && <span>{label}</span>}
         </MotionSwap>
       </span>
     </GlassButton>

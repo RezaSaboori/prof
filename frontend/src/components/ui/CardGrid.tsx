@@ -10,15 +10,21 @@ export type CardSize = 1 | 2 | 3 | 4 | 5;
 
 interface CardGridProps extends ComponentPropsWithoutRef<"div"> {
   rowHeight?: NonNullable<CSSProperties["height"]> | "column";
+  growRows?: boolean;
+  mobileGrowRows?: boolean;
   minColumnWidth?: number;
+  mobileMinColumnWidth?: number;
   columns: CardSize;
   mobileColumns: CardSize;
 }
 
-/** Fit columns to the available space, keeping square grid cells by default. */
+/** Fit columns to the available space and choose row sizing at each breakpoint. */
 export function CardGrid({
   rowHeight = "column",
+  growRows = false,
+  mobileGrowRows = true,
   minColumnWidth = 200,
+  mobileMinColumnWidth = minColumnWidth,
   columns,
   mobileColumns,
   className = "",
@@ -29,45 +35,95 @@ export function CardGrid({
   useLayoutEffect(() => {
     const grid = gridRef.current;
     if (!grid) return;
+    let headings: HTMLElement[] = [];
     const measure = () => {
+      const height = Math.max(
+        0,
+        ...headings.map((heading) => heading.offsetHeight),
+      );
+      if (height)
+        grid.style.setProperty("--card-grid-header-size", `${height}px`);
+    };
+    const resize = new ResizeObserver(measure);
+    const observe = () => {
+      const next = Array.from(
+        grid.querySelectorAll<HTMLElement>(
+          ":scope > .ui-grid-card > .container__header > *",
+        ),
+      );
+      if (
+        next.length === headings.length &&
+        next.every((node, index) => node === headings[index])
+      )
+        return;
+      resize.disconnect();
+      headings = next;
+      for (const heading of headings) resize.observe(heading);
+      measure();
+    };
+    const changes = new MutationObserver(observe);
+    changes.observe(grid, { childList: true, subtree: true });
+    observe();
+    return () => {
+      resize.disconnect();
+      changes.disconnect();
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    let lastSize = "";
+    const measure = (contentWidth?: number) => {
       const css = getComputedStyle(grid);
       const width =
-        grid.getBoundingClientRect().width -
-        parseFloat(css.paddingLeft) -
-        parseFloat(css.paddingRight) -
-        parseFloat(css.borderLeftWidth) -
-        parseFloat(css.borderRightWidth);
+        contentWidth ??
+        grid.clientWidth -
+          parseFloat(css.paddingLeft) -
+          parseFloat(css.paddingRight);
       // Hidden dashboard panels keep their last usable geometry until revealed.
       if (width <= 0) return;
       const gap = parseFloat(css.columnGap) || 0;
       const cap = Number(css.getPropertyValue("--card-grid-max-columns")) || 1;
+      const minimum = Number(
+        css.getPropertyValue("--card-grid-min-column-width"),
+      );
       const count = Math.max(
         1,
         Math.min(
           cap,
-          Math.floor((width + gap) / (Math.max(1, minColumnWidth) + gap)),
+          Math.floor((width + gap) / (Math.max(1, minimum) + gap)),
         ),
       );
+      const cellSize = `${(width - gap * (count - 1)) / count}px`;
+      const size = `${count}/${cellSize}`;
+      if (size === lastSize) return;
+      lastSize = size;
       grid.style.setProperty("--card-grid-columns", String(count));
-      grid.style.setProperty(
-        "--card-grid-cell-size",
-        `${(width - gap * (count - 1)) / count}px`,
-      );
+      grid.style.setProperty("--card-grid-cell-size", cellSize);
     };
     measure();
-    const observer = new ResizeObserver(measure);
+    let observedWidth: number | undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width } = entry.contentRect;
+      if (width === observedWidth) return;
+      observedWidth = width;
+      measure(width);
+    });
+    const measureViewport = () => measure();
     observer.observe(grid);
-    window.addEventListener("resize", measure);
+    window.addEventListener("resize", measureViewport);
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize", measure);
+      window.removeEventListener("resize", measureViewport);
     };
-  }, [columns, mobileColumns, minColumnWidth]);
+  }, [columns, mobileColumns, minColumnWidth, mobileMinColumnWidth]);
   return (
     <div
       {...props}
       ref={gridRef}
       className={`ui-card-grid ${className}`}
+      data-grow-rows={growRows}
+      data-mobile-grow-rows={mobileGrowRows}
       style={
         {
           ...style,
@@ -79,6 +135,8 @@ export function CardGrid({
                 : rowHeight,
           "--card-grid-desktop-columns": columns,
           "--card-grid-mobile-columns": mobileColumns,
+          "--card-grid-desktop-min-column-width": minColumnWidth,
+          "--card-grid-mobile-min-column-width": mobileMinColumnWidth,
         } as CSSProperties
       }
     />

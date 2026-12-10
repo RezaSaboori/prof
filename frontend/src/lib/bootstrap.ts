@@ -1,7 +1,7 @@
 export interface Session {
   authenticated: boolean;
   user: { id: number; email: string; displayName: string } | null;
-  urls: { login: string; logout: string; pin: string };
+  urls: { login: string; google: string; logout: string; pin: string };
 }
 export interface Bootstrap extends Session {
   csrfToken: string;

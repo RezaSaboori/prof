@@ -2,12 +2,18 @@ import { useEffect, useState } from "react";
 import DashboardPage from "./DashboardPage";
 import ProfilePage from "../profile/ProfilePage";
 import JobsPage from "../jobs/JobsPage";
-const panels = { home: DashboardPage, infos: ProfilePage, jobs: JobsPage };
+import { useSearchRun } from "./useSearchRun";
+import { DashboardSearchContext } from "./DashboardSearchContext";
+import { useResumeOnboarding } from "./useResumeOnboarding";
 export default function DashboardWorkspace({
   activeTab,
+  onSelectTab,
 }: {
   activeTab: string;
+  onSelectTab: (tab: string) => void;
 }) {
+  const search = useSearchRun();
+  const resume = useResumeOnboarding();
   const [visited, setVisited] = useState<string[]>([activeTab]);
   useEffect(() => {
     setVisited((previous) =>
@@ -15,9 +21,24 @@ export default function DashboardWorkspace({
     );
     document.title = `${activeTab === "infos" ? "Information" : activeTab === "jobs" ? "Jobs" : "Dashboard"} – Prof`;
   }, [activeTab]);
-  return Object.entries(panels).map(([key, Panel]) => (
-    <div key={key} hidden={key !== activeTab}>
-      {(visited.includes(key) || key === activeTab) && <Panel />}
-    </div>
-  ));
+  return (
+    <DashboardSearchContext.Provider value={search}>
+      {["home", "infos", "jobs"].map((key) => (
+        <div key={key} hidden={key !== activeTab}>
+          {(visited.includes(key) || key === activeTab) &&
+            (key === "home" ? (
+              <DashboardPage
+                resume={resume}
+                active={activeTab === "home"}
+                onReview={() => onSelectTab("infos")}
+              />
+            ) : key === "infos" ? (
+              <ProfilePage resume={resume} />
+            ) : (
+              <JobsPage active={activeTab === "jobs"} />
+            ))}
+        </div>
+      ))}
+    </DashboardSearchContext.Provider>
+  );
 }

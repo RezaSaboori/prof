@@ -1,5 +1,6 @@
 .ui-control-button,
 .ui-glass-button {
+  position: relative;
   --glass-button-size: var(--control-height);
   --glass-button-paint-height: var(--button-height-inset);
   --glass-button-padding-block: var(--button-padding-block);
@@ -22,6 +23,45 @@
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: center;
+}
+
+.ui-glass-button__pending-ring {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  z-index: 3;
+  pointer-events: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--border-width-normal);
+  stroke-linecap: round;
+  stroke-dasharray: 24 76;
+  animation: ui-button-ring 1.2s linear infinite;
+}
+@keyframes ui-button-ring {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-glass-button__pending-ring {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}
+.ui-glass-button[data-control-size="header"],
+.card_container > .container__header .ui-glass-button {
+  --glass-button-size: var(--button-height-compact);
+  --glass-button-padding-block: calc(var(--spacing-xs) + var(--spacing-xs) / 2);
+  --glass-button-padding-inline: calc(
+    var(--spacing-sm) + var(--spacing-xs) / 2
+  );
+  min-inline-size: var(--button-height-compact);
+  font-size: var(--font-size-sm);
+  line-height: calc(
+    var(--button-height-compact) - 2 * var(--glass-button-padding-block)
+  );
 }
 
 .ui-glass-button {

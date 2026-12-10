@@ -1,5 +1,12 @@
 import { motion, useIsPresent } from "framer-motion";
-import { forwardRef, useEffect, useState } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { CardIcon } from "../CardParts";
 import { CloseButton } from "../iconButtons";
 import { motionSettle } from "./motionPresets";
 import { useMotionVariants } from "./useMotionVariants";
@@ -18,6 +25,26 @@ export const MotionToast = forwardRef<HTMLLIElement, MotionToastProps>(
     const [hovered, setHovered] = useState(false);
     const [focused, setFocused] = useState(false);
     const { id, message, tone } = item;
+    const text = useRef<HTMLParagraphElement>(null);
+
+    useLayoutEffect(() => {
+      const paragraph = text.current;
+      const surface = paragraph?.parentElement;
+      if (!paragraph || !surface) return;
+      const update = () => {
+        const lineHeight = Number.parseFloat(
+          getComputedStyle(paragraph).lineHeight,
+        );
+        surface.toggleAttribute(
+          "data-multiline",
+          paragraph.offsetHeight > lineHeight + 1,
+        );
+      };
+      const observer = new ResizeObserver(update);
+      observer.observe(paragraph);
+      update();
+      return () => observer.disconnect();
+    }, [message]);
 
     useEffect(() => {
       if (tone === "error" || hovered || focused || !isPresent) return;
@@ -48,25 +75,29 @@ export const MotionToast = forwardRef<HTMLLIElement, MotionToastProps>(
           className="glass container container_compact_xl ui-toast__surface"
           data-tone={tone}
         >
-          <svg
-            className="ui-toast__icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="9" />
-            <path
-              d={tone === "success" ? "m8 12 2.5 2.5L16 9" : "M12 8v4m0 4h.01"}
-            />
-          </svg>
-          <p dir="auto">{message}</p>
+          <CardIcon>
+            <svg
+              className="ui-toast__icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path
+                d={tone === "success" ? "m8 12 2.5 2.5L16 9" : "M12 8v4m0 4h.01"}
+              />
+            </svg>
+          </CardIcon>
+          <p ref={text} dir="auto">
+            {message}
+          </p>
           <CloseButton
-            size="var(--spacing-xl)"
-            className="ui-glass-icon-button--touch"
+            size="var(--button-height-compact)"
+            inset
+            className="ui-toast__close"
             disabled={!isPresent}
             aria-label="Dismiss notification"
             onClick={() => onDismiss(id)}
