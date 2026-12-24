@@ -34,21 +34,29 @@ class SearchPreferenceProfileTests(SimpleTestCase):
 
 def ready_workflow():
     from .services.workflow_correlation import EXPRESSION, REQUIRED
+    from .services.workflow_tracking import ACK_BODY
+
+    routes = ('search', 'custom')
     return {'active': True, 'versionId': 'v1', 'activeVersionId': 'v1',
+            'connections': {route: {'main': [[{'node': f'{route} reply', 'type': 'main', 'index': 0}]]}
+                            for route in routes},
             'nodes': [{'name': name, 'type': 'n8n-nodes-base.supabase',
-                       'parameters': {'tableId': 'jobs_processed', 'fieldsUi': {'fieldValues':
+                       'parameters': {'tableId': table, 'fieldsUi': {'fieldValues':
                            [{'fieldId': 'request_id', 'fieldValue': EXPRESSION}]}}}
-                      for name in REQUIRED] + [
+                      for name, table in REQUIRED.items()] + [
                           {'name': route, 'type': 'n8n-nodes-base.webhook',
-                           'parameters': {'httpMethod': 'POST', 'path': route}}
-                          for route in ('search', 'custom')]}
+                           'parameters': {'httpMethod': 'POST', 'path': route, 'responseMode': 'responseNode'}}
+                          for route in routes] + [
+                          {'name': f'{route} reply', 'type': 'n8n-nodes-base.respondToWebhook',
+                           'parameters': {'respondWith': 'json', 'responseBody': ACK_BODY}}
+                          for route in routes]}
 
 
 @override_settings(SUPABASE_URL='https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY='test-key',
                    N8N_API_URL='https://n8n.example/api/v1',
                    N8N_CF_ACCESS_CLIENT_ID='test-client', N8N_CF_ACCESS_CLIENT_SECRET='test-cf-secret',
-                   N8N_GATEWAY_URL_MENTOR='https://n8n.example/webhook/mentor', N8N_GATEWAY_URL_SEARCH='https://n8n.example/webhook/search', N8N_GATEWAY_SECRET_HEADER_VALUE_SEARCH='test-secret',
-                   N8N_GATEWAY_SECRET_HEADER_VALUE_MENTOR='test-secret', N8N_API_KEY='test-api-key')
+                   N8N_GATEWAY_URL_SEARCH='https://n8n.example/webhook/search',
+                   N8N_GATEWAY_SECRET_HEADER_VALUE_SEARCH='test-secret', N8N_API_KEY='test-api-key')
 class MentorStartTests(TestCase):
     def setUp(self):
         self.factory = RequestFactory()

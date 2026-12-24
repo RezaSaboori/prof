@@ -222,10 +222,11 @@ class WorkflowBillingTests(TestCase):
         self.assertEqual(mentor_stop_preview(self.request({'id':str(run.pk)})).status_code,503)
 
     def test_workflow_correlation_changes_only_create_metadata(self):
-        names=['Create a row','save_custom_jd','save_custom_linkedin','update_search_history']
-        original={'nodes':[{'name':name,'type':'n8n-nodes-base.supabase','parameters':{'tableId':'jobs_processed','fieldsUi':{'fieldValues':[]}}} for name in names], 'connections':{'same':True}}
+        tables = {'create_jobs_processed': 'jobs_processed', 'save_custom_jd': 'jobs_processed',
+                  'save_custom_linkedin': 'jobs_processed', 'update_search_history': 'search_history'}
+        original={'nodes':[{'name':name,'type':'n8n-nodes-base.supabase','parameters':{'tableId':table,'fieldsUi':{'fieldValues':[]}}} for name, table in tables.items()], 'connections':{'same':True}}
         changed,nodes=correlated_workflow(original)
-        self.assertEqual(nodes,names);self.assertEqual(changed['connections'],original['connections'])
+        self.assertEqual(nodes,list(tables));self.assertEqual(changed['connections'],original['connections'])
         self.assertFalse(original['nodes'][0]['parameters']['fieldsUi']['fieldValues'])
         self.assertEqual(correlated_workflow(changed)[1],[])
 

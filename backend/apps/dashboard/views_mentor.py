@@ -1,4 +1,4 @@
-"""Route Start to Search for saved preferences, otherwise Mentor."""
+"""Start new job requests on the search and custom webhooks."""
 import json
 import logging
 import uuid
@@ -19,6 +19,7 @@ from .services import workflow_billing as billing
 from .services.cancellation_notice import cancellation_message
 from .services.event_log import record_event
 from .services.workflow_correlation import validate_dispatch_workflow
+from .services.execution_binding import bind_acknowledgement, expected_workflow
 from .services.webhook_dispatch import dispatch, DispatchNotSent, failure_details
 
 logger = logging.getLogger(__name__)
@@ -120,7 +121,7 @@ def _start_job(request, custom=False):
         user_id = rows[0]['id']
         keywords = {} if custom else preference_keywords(rows[0])
         # Both Find Jobs paths use the current document-producing engine. The
-        # retired mentor engine remains readable for already-running requests.
+        # auto_search remains readable for already-running requests.
         run.mode = 'custom' if custom else 'search'
         run.profile_id = user_id
         run.save(update_fields=['profile_id', 'mode'])
@@ -135,7 +136,7 @@ def _start_job(request, custom=False):
         return error('Job search is unavailable. Please try again later.', 503)
     # Check correlation on the published workflow before reserving any credit.
     if settings.N8N_API_KEY:
-        workflow_id = settings.N8N_SEARCH_WORKFLOW_ID if run.mode in ('search', 'custom') else settings.N8N_MENTOR_WORKFLOW_ID
+        workflow_id = expected_workflow(run)
         try:
             workflow = api_get('/workflows/' + workflow_id)
             if not workflow.get('active'):
@@ -214,7 +215,6 @@ def _start_job(request, custom=False):
         acknowledgement.get('success') is False or acknowledgement.get('error')
     ):
         return error('Job search could not start. Please try again later.', 502)
-    from .services.execution_binding import bind_acknowledgement
     try:
         bound = bind_acknowledgement(run, acknowledgement)
     except ValueError:

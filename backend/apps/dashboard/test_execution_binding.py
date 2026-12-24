@@ -4,8 +4,10 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from .models import MentorRun, EventDelivery
 from .services.execution_binding import bind_acknowledgement
-from .services.workflow_tracking import tracked_workflow
+from .services.workflow_correlation import validate_dispatch_workflow
+from .services.workflow_tracking import ACK_BODY, ID_ONLY_BODY, tracked_workflow
 from .services.mentor_tracking import reconcile
+from .tests import ready_workflow
 from unittest.mock import patch
 
 
@@ -57,4 +59,46 @@ class ExecutionBindingTests(TestCase):
         self.assertEqual(updated['connections']['Prof acknowledge search'], original['connections']['search'])
         self.assertEqual(updated['nodes'][0]['parameters']['responseMode'], 'responseNode')
         self.assertTrue(updated['settings']['saveExecutionProgress'])
+        self.assertEqual(tracked_workflow(updated)[1], [])
+
+    def test_existing_webhook_responses_gain_ownership_fields_without_rewiring(self):
+        workflow = ready_workflow()
+        responders = [node for node in workflow['nodes'] if node['type'] == 'n8n-nodes-base.respondToWebhook']
+        for node in responders:
+            node['parameters']['responseBody'] = ID_ONLY_BODY
+        workflow['settings'] = {'saveExecutionProgress': True}
+
+        updated, changes = tracked_workflow(workflow)
+
+        self.assertEqual(changes, ['search reply', 'custom reply'])
+        self.assertEqual(updated['connections'], workflow['connections'])
+        for route in ('search', 'custom'):
+            with self.assertRaisesRegex(ValueError, 'ownership fields'):
+                validate_dispatch_workflow(workflow, route)
+            validate_dispatch_workflow(updated, route)
+        self.assertEqual(updated['nodes'][-1]['parameters']['responseBody'], ACK_BODY)
+        self.assertEqual(tracked_workflow(updated)[1], [])
+
+    def test_existing_mentor_response_is_enabled_without_inserting_a_node(self):
+        workflow = {
+            'nodes': [
+                {'name': 'Webhook', 'type': 'n8n-nodes-base.webhook',
+                 'parameters': {'path': 'mentor', 'httpMethod': 'POST'}},
+                {'name': 'Respond to Webhook1', 'type': 'n8n-nodes-base.respondToWebhook',
+                 'parameters': {'respondWith': 'json', 'responseBody': ID_ONLY_BODY}},
+            ],
+            'connections': {
+                'Webhook': {'main': [[{'node': 'Respond to Webhook1', 'type': 'main', 'index': 0}]]},
+                'Respond to Webhook1': {'main': [[{'node': 'user_info', 'type': 'main', 'index': 0}]]},
+            },
+            'settings': {'saveExecutionProgress': True},
+        }
+
+        updated, changes = tracked_workflow(workflow)
+
+        self.assertEqual(changes, ['Respond to Webhook1', 'Webhook'])
+        self.assertEqual(len(updated['nodes']), 2)
+        self.assertEqual(updated['connections'], workflow['connections'])
+        self.assertEqual(updated['nodes'][0]['parameters']['responseMode'], 'responseNode')
+        self.assertEqual(updated['nodes'][1]['parameters']['responseBody'], ACK_BODY)
         self.assertEqual(tracked_workflow(updated)[1], [])

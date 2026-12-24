@@ -13,9 +13,12 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument('--apply', action='store_true')
+        parser.add_argument('--auto-search', action='store_true',
+                            help='Target the legacy auto_search workflow and its /mentor webhook.')
 
     def handle(self, *args, **options):
-        workflow_id = settings.N8N_SEARCH_WORKFLOW_ID
+        workflow_id = (settings.N8N_AUTO_SEARCH_WORKFLOW_ID if options['auto_search']
+                       else settings.N8N_SEARCH_WORKFLOW_ID)
         current = api_get('/workflows/' + workflow_id)
         if not current.get('active') or current.get('activeVersionId') != current.get('versionId'):
             raise CommandError('Review unpublished workflow changes before applying execution tracking.')

@@ -6,7 +6,7 @@ from .event_log import record_event
 
 
 def expected_workflow(run):
-    return settings.N8N_SEARCH_WORKFLOW_ID if run.mode in ('search', 'custom') else settings.N8N_MENTOR_WORKFLOW_ID
+    return settings.N8N_SEARCH_WORKFLOW_ID if run.mode in ('search', 'custom') else settings.N8N_AUTO_SEARCH_WORKFLOW_ID
 
 
 def bind_acknowledgement(run, reply):

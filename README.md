@@ -99,13 +99,16 @@ The SQL snapshots existing balances into audited cent-denominated opening entrie
 existing requests remain unbilled. The Stripe topup RPC keeps its external contract
 and now writes the same ledger. All wallet tables and RPCs are service-role only.
 
-From `backend/`, review `python manage.py configure_workflow_billing`, then use
-`--apply` to add only request correlation to the four result/history create nodes.
-The command backs up the workflow under ignored `.codex/`, refuses conflicting
-edits, reads changes back and publishes the matching version. It never executes
-the workflow or changes document generation. Both new Find Jobs paths use the
-current search engine; legacy mentor requests still reconcile against their
-original workflow.
+From `backend/`, review `python manage.py configure_workflow_tracking` and
+`python manage.py configure_workflow_billing`. For an approved deployment, apply
+the commands in that order using `--apply`. Tracking updates the existing
+Respond to Webhook nodes to return the request, user, workflow and execution IDs.
+Billing adds request correlation to the four result/history create nodes. The
+commands back up the workflow under ignored `.codex/`, read changes back, and
+publish without executing a job. Run `python manage.py check_n8n` to verify the
+published configuration without triggering webhooks. New requests use the `job_search` workflow's
+`/search` and `/custom` routes. Existing mentor requests reconcile against the
+`auto_search` workflow. Set `N8N_AUTO_SEARCH_WORKFLOW_ID` for that workflow.
 
 The installed n8n OpenAPI lists execution reads/retry, but does not document the
 public execution-stop endpoint. The cancellation adapter requests a stop and then

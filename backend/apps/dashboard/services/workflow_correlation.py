@@ -1,8 +1,14 @@
 """Minimal, idempotent workflow edit: only add request metadata to row creates."""
 from copy import deepcopy
+from .workflow_tracking import ACK_BODY, PREVIOUS_ACK_BODY, immediate_responder
 
 TABLES = ('jobs_processed','search_history')
-REQUIRED = {'Create a row','save_custom_jd','save_custom_linkedin','update_search_history'}
+REQUIRED = {
+    'create_jobs_processed': 'jobs_processed',
+    'save_custom_jd': 'jobs_processed',
+    'save_custom_linkedin': 'jobs_processed',
+    'update_search_history': 'search_history',
+}
 EXPRESSION = "={{ $if($('custom').isExecuted, $('custom').first().json.body[0].request_id, $('search').first().json.body[0].request_id) || null }}"
 
 
@@ -16,23 +22,37 @@ def validate_dispatch_workflow(workflow, route=None):
     except (KeyError, TypeError) as exc:
         raise ValueError('Workflow metadata is incomplete') from exc
     if missing:
-        raise ValueError('Workflow result writes lack request correlation')
-    if route and not any(
-        node.get('type') == 'n8n-nodes-base.webhook'
+        raise ValueError('Workflow result writes lack request correlation: ' + ', '.join(missing))
+    if not route:
+        return
+    triggers = [
+        node for node in workflow['nodes']
+        if node.get('type') == 'n8n-nodes-base.webhook'
+        and not node.get('disabled')
         and node.get('parameters', {}).get('httpMethod') == 'POST'
         and node.get('parameters', {}).get('path', '').strip('/') == route
-        for node in workflow['nodes']
-    ):
+    ]
+    if len(triggers) != 1:
         raise ValueError('The workflow does not expose the requested webhook')
+    trigger = triggers[0]
+    if trigger['parameters'].get('responseMode') != 'responseNode':
+        raise ValueError('The webhook does not use a response node')
+    responder = immediate_responder(workflow, trigger)
+    if responder['parameters'].get('responseBody') not in (ACK_BODY, PREVIOUS_ACK_BODY):
+        raise ValueError('The webhook response lacks execution ownership fields')
 
 
 def correlated_workflow(workflow):
     result = deepcopy(workflow)
     changed = []
+    creates = {}
     for node in result['nodes']:
         params = node.get('parameters',{})
         if node['type'] != 'n8n-nodes-base.supabase' or params.get('tableId') not in TABLES or params.get('operation','create') != 'create':
             continue
+        if node.get('disabled'):
+            continue
+        creates[node['name']] = params['tableId']
         fields = params.setdefault('fieldsUi',{}).setdefault('fieldValues',[])
         previous = next((field for field in fields if field.get('fieldId') == 'request_id'),None)
         if previous and previous.get('fieldValue') != EXPRESSION:
@@ -40,7 +60,6 @@ def correlated_workflow(workflow):
         if not previous:
             fields.append({'fieldId':'request_id','fieldValue':EXPRESSION})
             changed.append(node['name'])
-    creates = {node['name'] for node in result['nodes'] if any(field.get('fieldId')=='request_id' for field in node.get('parameters',{}).get('fieldsUi',{}).get('fieldValues',[]))}
-    if not REQUIRED.issubset(creates):
+    if not REQUIRED.items() <= creates.items():
         raise ValueError('Required result-write nodes are missing')
     return result, changed
