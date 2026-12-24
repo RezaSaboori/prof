@@ -26,9 +26,9 @@ test("direct URLs, navigation and responsive islands", async ({ page }) => {
       page.getByRole("heading", { name: "Hello Jane" }),
     ).toBeVisible();
     await expect(page.getByRole("contentinfo")).toHaveCount(0);
-    await page.getByRole("button", { name: "Info’s", exact: true }).click();
+    await page.getByRole("button", { name: /^(Profile|Info’s)$/ }).click();
     await expect(
-      page.getByRole("heading", { name: "Your information", exact: true }),
+      page.getByRole("heading", { name: "Profile", exact: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Jobs", exact: true }).click();
     await expect(
@@ -44,6 +44,30 @@ test("direct URLs, navigation and responsive islands", async ({ page }) => {
   }
   expect(errors).toEqual([]);
 });
+test("desktop sidebar shows neutral glass on hover beside the blue selection", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/dashboard/");
+  const sidebar = page.getByRole("navigation", { name: "Dashboard navigation" });
+  const home = sidebar.getByRole("button", { name: "Home" });
+  const jobs = sidebar.getByRole("button", { name: "Jobs" });
+  const hoverSurface = ".prof-navigation__hover.glass";
+  await home.hover();
+  await expect(home.locator(hoverSurface)).toBeHidden();
+  await jobs.hover();
+  await expect(jobs.locator(hoverSurface)).toBeVisible();
+  await expect(home).toHaveAttribute("aria-current", "page");
+  await jobs.click();
+  await expect(jobs).toHaveAttribute("aria-current", "page");
+  await expect(jobs.locator(hoverSurface)).toBeHidden();
+  const signOut = page.getByRole("button", { name: "Sign out", exact: true });
+  await expect(signOut.locator(hoverSurface)).toBeHidden();
+  await signOut.hover();
+  await expect(signOut.locator(hoverSurface)).toBeVisible();
+  await expect(jobs).toHaveAttribute("aria-current", "page");
+});
+
 test.describe("touch navigation islands", () => {
   test.use({
     hasTouch: true,
@@ -51,7 +75,7 @@ test.describe("touch navigation islands", () => {
     viewport: { width: 390, height: 700 },
   });
 
-  test("drag selects the adjacent item and preserves taps and vertical scroll", async ({
+  test("drag tracks the dock and preserves taps and vertical scroll", async ({
     page,
     context,
   }) => {
@@ -72,17 +96,60 @@ test.describe("touch navigation islands", () => {
     const take = page.getByRole("tab", { name: "Take a Job", exact: true });
     const tabs = page.getByRole("tablist", { name: "Job actions mode" });
     await find.scrollIntoViewIfNeeded();
+    const findLabel = find.locator(".ui-glass-tabs__label");
+    const findPaint = tabs
+      .locator(".glass-selection-foreground .ui-glass-tabs__label")
+      .first();
+    await expect(findLabel).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+    await expect(findPaint).toHaveCSS("color", "rgb(248, 248, 248)");
+    const paintOffset = await tabs.evaluate((rail) => {
+      const label = rail.querySelector(
+        '[aria-selected="true"] .ui-glass-tabs__label',
+      )!;
+      const paint = rail.querySelector(
+        ".glass-selection-foreground .ui-glass-tabs__label",
+      )!;
+      const labelBounds = label.getBoundingClientRect();
+      const paintBounds = paint.getBoundingClientRect();
+      return Math.hypot(
+        paintBounds.x - labelBounds.x,
+        paintBounds.y - labelBounds.y,
+      );
+    });
+    expect(paintOffset).toBeLessThan(0.1);
     const tabBox = (await find.boundingBox())!;
-    const x = tabBox.x + tabBox.width / 2;
-    const y = tabBox.y + tabBox.height / 2;
+    const x = Math.round(tabBox.x + tabBox.width / 2);
+    const y = Math.round(tabBox.y + tabBox.height / 2);
+    await expect.poll(() => tabs.evaluate((rail) => {
+      const selected = rail.querySelector<HTMLElement>('[aria-selected="true"]')!;
+      const glass = new DOMMatrixReadOnly(getComputedStyle(rail, "::after").transform);
+      return Math.abs(glass.m41 - selected.offsetLeft);
+    })).toBeLessThan(0.1);
     await touch("touchStart", x, y);
-    await touch("touchMove", x + 24, y);
+    const halfTab = Math.round(tabBox.width / 2);
+    await touch("touchMove", x + halfTab, y);
     await expect(tabs).toHaveAttribute("data-swiping", "");
-    expect(
-      await tabs.evaluate((rail) =>
-        parseFloat(rail.style.getPropertyValue("--island-swipe-offset")),
-      ),
-    ).toBeGreaterThan(0);
+    const swipePaint = await tabs.evaluate((rail) => {
+      const highlight = getComputedStyle(rail, "::after");
+      const overlay = rail.querySelector(".glass-selection-foreground")!;
+      const copy = overlay.firstElementChild!;
+      const source = rail.querySelector('[aria-selected="true"]')!;
+      const label = source.querySelector(".ui-glass-tabs__label")!;
+      const edge = Number(getComputedStyle(overlay).clipPath.match(/ ([\d.]+)px round /)?.[1]);
+      const labelMidpoint = label.getBoundingClientRect().left + label.getBoundingClientRect().width / 2;
+      return {
+        offset: parseFloat(rail.style.getPropertyValue("--island-swipe-offset")),
+        alignment: Math.abs(edge - new DOMMatrixReadOnly(highlight.transform).m41),
+        midpointDistance: Math.abs(edge + rail.getBoundingClientRect().left - labelMidpoint),
+        restColor: getComputedStyle(label).color,
+        glassColor: getComputedStyle(copy).color,
+      };
+    });
+    expect(swipePaint.offset).toBeCloseTo(halfTab, 0);
+    expect(swipePaint.alignment).toBeLessThan(1);
+    expect(swipePaint.midpointDistance).toBeLessThan(1);
+    expect(swipePaint.restColor).toBe("rgb(7, 7, 7)");
+    expect(swipePaint.glassColor).toBe("rgb(248, 248, 248)");
     await expect(find).toHaveAttribute("aria-selected", "true");
     await touch("touchMove", x + 65, y);
     await touch("touchEnd");
@@ -116,7 +183,7 @@ test.describe("touch navigation islands", () => {
 
     const dock = page.getByRole("navigation", { name: "Dashboard navigation" });
     const home = dock.getByRole("button", { name: "Home" });
-    const info = dock.getByRole("button", { name: "Info’s" });
+    const profile = page.getByRole("button", { name: "Profile", exact: true });
     const jobs = dock.getByRole("button", { name: "Jobs" });
     const dragFrom = async (item: typeof home, dx: number) => {
       const box = (await item.boundingBox())!;
@@ -127,16 +194,94 @@ test.describe("touch navigation islands", () => {
       await touch("touchMove", x + dx, y);
       await touch("touchEnd");
     };
-    await dragFrom(home, 65);
-    await expect(info).toHaveAttribute("aria-current", "page");
-    await dragFrom(info, 60);
+    const homeBox = (await home.boundingBox())!;
+    const jobsBox = (await jobs.boundingBox())!;
+    const dockX = Math.round(homeBox.x + homeBox.width / 2);
+    const dockY = Math.round(homeBox.y + homeBox.height / 2);
+    const distance = Math.round(jobsBox.x - homeBox.x);
+    const paintedLeft = () =>
+      dock.evaluate((rail) =>
+        new DOMMatrixReadOnly(getComputedStyle(rail, "::after").transform).m41,
+      );
+    const startLeft = await paintedLeft();
+    await touch("touchStart", dockX, dockY);
+    await touch("touchMove", dockX + 24, dockY);
+    await expect.poll(paintedLeft).toBeCloseTo(startLeft + 24, 0);
+    await touch("touchMove", dockX + Math.round(homeBox.width / 2), dockY);
+    const coverage = dock.locator(".prof-navigation__coverage");
+    await expect
+      .poll(() =>
+        coverage.evaluate((layer) => {
+          const rail = layer.parentElement!;
+          const original = rail.querySelector("button")!;
+          const copy = layer.firstElementChild!;
+          const { clipPath, pointerEvents } = getComputedStyle(layer);
+          const edge = Number(clipPath.match(/ ([\d.]+)px round /)?.[1]);
+          const edgeX = layer.getBoundingClientRect().left + edge;
+          const glassX = new DOMMatrixReadOnly(
+            getComputedStyle(rail, "::after").transform,
+          ).m41;
+          return {
+            tracksGlass: Math.abs(edge - glassX) < 0.5,
+            coversPartOfEachGlyph: ["svg", "span"].every((selector) => {
+              const bounds = original.querySelector(selector)!.getBoundingClientRect();
+              return bounds.left < edgeX && edgeX < bounds.right;
+            }),
+            base: getComputedStyle(original).color,
+            covered: getComputedStyle(copy).color,
+            pointerEvents,
+          };
+        }),
+      )
+      .toEqual({
+        tracksGlass: true,
+        coversPartOfEachGlyph: true,
+        base: "rgb(7, 7, 7)",
+        covered: "rgb(248, 248, 248)",
+        pointerEvents: "none",
+      });
+    await touch("touchMove", dockX + distance, dockY);
+    await expect.poll(paintedLeft).toBeCloseTo(startLeft + distance, 0);
+    await expect(home).toHaveAttribute("aria-current", "page");
+    await touch("touchEnd");
     await expect(jobs).toHaveAttribute("aria-current", "page");
-    await dragFrom(jobs, -60);
-    await expect(info).toHaveAttribute("aria-current", "page");
+    await dragFrom(jobs, -distance);
+    await expect(home).toHaveAttribute("aria-current", "page");
+    await expect.poll(paintedLeft).toBeCloseTo(startLeft, 0);
+
+    await profile.tap();
+    await expect(profile).toHaveAttribute("aria-current", "page");
+    await expect(profile).toHaveClass(/blue-glass-transparent/);
+    const islandBackdrop = await dock.evaluate(
+      (rail) => getComputedStyle(rail, "::before").backdropFilter,
+    );
+    expect(islandBackdrop).toContain("blur(");
+    await expect(profile).toHaveCSS("backdrop-filter", islandBackdrop);
     await expect(
-      page.getByRole("heading", { name: "Your information", exact: true }),
+      page.getByRole("heading", { name: "Profile", exact: true }),
     ).toBeVisible();
   });
+});
+test("sign out requires explicit confirmation", async ({ page }) => {
+  let signOutRequests = 0;
+  await page.route("**/logout/", (route) => {
+    signOutRequests += 1;
+    return route.fulfill({ body: "Signed out" });
+  });
+  await page.goto("/dashboard/");
+  const trigger = page.getByRole("button", { name: "Sign out", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Sign out of Prof?" });
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  expect(signOutRequests).toBe(0);
+  await trigger.click();
+  await dialog.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page.getByText("Signed out", { exact: true })).toBeVisible();
+  expect(signOutRequests).toBe(1);
 });
 test("processing survives reload and keeps the custom draft editable", async ({
   page,
@@ -157,7 +302,7 @@ test("processing survives reload and keeps the custom draft editable", async ({
     page.getByRole("button", { name: "Search preferences", exact: true }),
   ).toBeDisabled();
   await page.getByRole("tab", { name: "Take a Job", exact: true }).click();
-  const link = page.getByRole("textbox", { name: "LinkedIn job posting URL" });
+  const link = page.getByRole("textbox", { name: "Job link or description" });
   const draft = "https://www.linkedin.com/jobs/view/123/";
   await link.fill(draft);
   await page.getByRole("tab", { name: "Find Jobs", exact: true }).click();
@@ -492,14 +637,20 @@ test("document edits, undo, save, revisions and sanitized preview", async ({
   await expect(dialog.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
 });
 test("profile drafts survive tab switching and save", async ({ page }) => {
-  await page.goto("/dashboard/infos/");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/dashboard/profile/");
+  const navigation = page.getByRole("navigation", { name: "Dashboard navigation" });
+  await expect(navigation.locator(".prof-navigation__item")).toHaveText([
+    "Home", "Jobs", "Profile",
+  ]);
+  await expect(navigation.getByText("Profile", { exact: true }).locator("..")).toHaveAttribute("aria-current", "page");
   const name = page.getByRole("textbox", { name: "Full Name", exact: true });
   await expect(name).toHaveValue("Jane Doe");
   await name.fill("Jane Example");
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Hello Jane" })).toBeVisible();
   await expect(page).toHaveURL("/dashboard/");
-  await page.getByRole("button", { name: "Info’s", exact: true }).click();
+  await page.getByRole("button", { name: /^(Profile|Info’s)$/ }).click();
   await expect(name).toHaveValue("Jane Example");
   await page
     .getByRole("button", { name: "Save Changes", exact: true })
@@ -552,6 +703,11 @@ test("sign-in modal opens from the landing header and hands off to Google", asyn
   await context.clearCookies({ name: "prof_fixture_authenticated" });
   await page.goto("/");
   const trigger = page.getByRole("button", { name: "Sign In", exact: true });
+  await expect(trigger.locator("svg")).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const icon = (await trigger.locator("svg").boundingBox())!;
+  const label = (await trigger.locator("span").boundingBox())!;
+  expect(icon.y + icon.height).toBeLessThan(label.y);
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Welcome" });
   await expect(dialog).toHaveClass(/glass-transparent/);
@@ -780,15 +936,18 @@ test("shared shell fills the viewport and keeps navigation in place", async ({
     await expect(page.locator(".prof-header__action")).toHaveClass(
       /transparent_black_glass/,
     );
+    const dashboard = page.getByRole("link", { name: "Dashboard", exact: true });
+    if (width <= 960) await expect(dashboard.locator("svg")).toBeVisible();
+    else await expect(dashboard.locator("svg")).toBeHidden();
+    await expect(page.locator(".prof-header__mobile-brand")).toHaveCount(0);
     if (width <= 960) {
-      await expect(page.locator(".prof-header__mobile-brand")).toBeVisible();
       const shift = await page
         .locator(".hero-glass-stage")
         .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
       expect(shift).toBe(-44);
-      await expect(page.locator(".prof-header__mobile-brand")).toHaveClass(
-        /transparent_black_glass/,
-      );
+      const icon = (await dashboard.locator("svg").boundingBox())!;
+      const label = (await dashboard.locator("span").boundingBox())!;
+      expect(icon.y + icon.height).toBeLessThan(label.y);
     }
     await expect(page.locator(".prof-header__action")).toHaveCSS(
       "background-color",
@@ -814,11 +973,7 @@ test("shared shell fills the viewport and keeps navigation in place", async ({
       expect(header!.y + header!.height).toBeCloseTo(884);
       expect(
         (await page.locator(".prof-header__action").boundingBox())!.height,
-      ).toBe(52);
-      expect(
-        (await page.locator(".prof-header__mobile-brand").boundingBox())!
-          .height,
-      ).toBe(52);
+      ).toBe(56);
     } else expect(header!.y).toBeLessThan(25);
     expect(
       await page.evaluate(
@@ -837,9 +992,6 @@ test("shared shell fills the viewport and keeps navigation in place", async ({
       await expect(page.locator(".prof-header__action")).toHaveClass(
         /transparent_black_glass/,
       );
-      await expect(page.locator(".prof-header__mobile-brand")).not.toHaveClass(
-        /transparent_black_glass/,
-      );
       const cta = await page.locator(".landing-cta").boundingBox();
       expect(cta!.x + cta!.width / 2).toBeCloseTo(width / 2, 0);
       expect(
@@ -854,8 +1006,15 @@ test("shared shell fills the viewport and keeps navigation in place", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard/");
   await expect(page.locator(".prof-sidebar")).toHaveCSS("position", "fixed");
+  const desktopProfile = page
+    .getByRole("navigation", { name: "Dashboard navigation" })
+    .getByRole("button", { name: "Info’s", exact: true });
+  const desktopIcon = (await desktopProfile.locator("svg").boundingBox())!;
+  const desktopLabel = (await desktopProfile.getByText("Info’s", { exact: true }).boundingBox())!;
+  expect(desktopIcon.x + desktopIcon.width).toBeLessThan(desktopLabel.x);
+  await expect(page.getByRole("button", { name: "Sign out" }).getByText("Sign out")).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Sign out", exact: true }),
+    page.getByRole("button", { name: "Sign out", exact: true }),
   ).toBeVisible();
   expect(
     await page.locator(".prof-signout").evaluate((el) => {
@@ -894,14 +1053,32 @@ test("shared buttons meet the height floor and mobile dock islands align", async
   for (const width of [320, 390, 844, 960]) {
     await page.setViewportSize({ width, height: width === 844 ? 390 : 900 });
     await page.goto("/dashboard/");
-    const nav = await page
-      .locator(".prof-sidebar .prof-navigation")
-      .boundingBox();
+    const dock = page.getByRole("navigation", { name: "Dashboard navigation" });
+    const nav = await dock.boundingBox();
     const logout = await page.locator(".prof-signout").boundingBox();
-    expect(nav!.height).toBe(52);
+    const profile = page.getByRole("button", { name: "Profile", exact: true });
+    const profileBox = (await profile.boundingBox())!;
+    expect(profileBox.x + profileBox.width).toBeLessThan(nav!.x);
+    expect(profileBox.y).toBe(nav!.y);
+    expect(profileBox.height).toBe(nav!.height);
+    expect(profileBox.width).toBe(profileBox.height);
+    for (const action of [profile, page.getByRole("button", { name: "Sign out" })]) {
+      await expect(action.locator("span:not([aria-hidden])")).toBeHidden();
+      const box = (await action.boundingBox())!;
+      const icon = (await action.locator("svg").boundingBox())!;
+      expect(icon.x + icon.width / 2).toBeCloseTo(box.x + box.width / 2, 0);
+      expect(icon.y + icon.height / 2).toBeCloseTo(box.y + box.height / 2, 0);
+    }
+    expect(nav!.height).toBe(56);
     expect(logout!.height).toBe(nav!.height);
     expect(logout!.y).toBe(nav!.y);
     expect(logout!.width).toBe(logout!.height);
+    for (const item of await dock.getByRole("button").all()) {
+      const icon = (await item.locator("svg").boundingBox())!;
+      const label = (await item.locator("span").boundingBox())!;
+      expect(icon.y + icon.height).toBeLessThan(label.y);
+      expect(icon.x + icon.width / 2).toBeCloseTo(label.x + label.width / 2, 0);
+    }
   }
 });
 
@@ -970,7 +1147,7 @@ test("homepage footer finishes with equal compact gutters", async ({
   expect(Math.abs(gaps.bottom - gaps.left)).toBeLessThanOrEqual(1);
 });
 
-test("expanding dock measures one destination in either direction and on interruption", async ({
+test("dock measures one destination in either direction and on interruption", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1012,6 +1189,7 @@ test("expanding dock measures one destination in either direction and on interru
     0,
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await jobs.click();
+  await jobs.focus();
+  await jobs.press("Enter");
   await expect(jobs).toHaveAttribute("aria-current", "page");
 });

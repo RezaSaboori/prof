@@ -2,6 +2,7 @@
 <html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8">
+  {% if loading_url %}<link rel="preload" as="fetch" type="image/svg+xml" href="{{ loading_url }}" crossorigin fetchpriority="high" media="(prefers-reduced-motion: no-preference)">{% endif %}
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Upload your resume. Prof handles the rest. AI-powered job sourcing and tailored application packages.">
   <title>{{ title }}</title>

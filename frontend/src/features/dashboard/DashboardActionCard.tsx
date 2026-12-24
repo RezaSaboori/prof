@@ -8,8 +8,8 @@ import { CardsTabRail } from "@/components/ui/CardsTabRail";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { StatefulGlassButton } from "@/components/ui/StatefulGlassButton";
 import { NumberStepper } from "@/components/ui/NumberStepper";
-import { InputSendButton } from "@/components/ui/inputs/InputSendButton";
-import { SingleLineInput } from "@/components/ui/inputs/SingleLineInput";
+import { ExpandableInput } from "@/components/ui/inputs/ExpandableInput";
+import { useComposerOverlap } from "./useComposerOverlap";
 import { SettingsIcon } from "@/components/ui/SettingsIcon";
 import { useSearchPreferences } from "../profile/useSearchPreferences";
 import { SearchPreferencesDialog } from "./SearchPreferencesDialog";
@@ -28,15 +28,14 @@ export function DashboardActionCard({
   count: number;
   setCount: (count: number) => void;
 }) {
-  const formId = useId();
   const preferencesCountId = useId();
-  const [link, setLink] = useState(""),
+  const [jobInput, setJobInput] = useState(""),
     [settings, setSettings] = useState(false),
     [railTarget, setRailTarget] = useState<HTMLDivElement | null>(null);
   const preferences = useSearchPreferences(settings);
   const savedTagCount = preferences.savedCount ?? 0;
   const { run, active, ready, busy, scenario, retrying, resetVersion } = search;
-  const preparedLink = useRef(false);
+  const preparedInput = useRef(false);
   const hydratedRun = useRef<string>();
   // Fixed estimates acknowledge Start immediately; the backend verifies the
   // authoritative price, wallet and worker before reserving or dispatching work.
@@ -46,29 +45,24 @@ export function DashboardActionCard({
   const warning = scenario === "status-error";
   const processing = active || busy;
   const unavailable = active || !normal || !ready || busy || retrying;
-  const submitDisabled = unavailable || !link.trim();
-  const submitButton = (
-    <InputSendButton
-      className="ui-input-action-slot"
-      type="submit"
-      label={processing ? "Processing…" : "Submit job link"}
-      color={processing ? "pending" : undefined}
-      isLoading={processing}
-      aria-busy={processing || undefined}
-      aria-disabled={submitDisabled || undefined}
-      onClick={(event) => {
-        if (submitDisabled) event.preventDefault();
-      }}
-    />
-  );
+  const { setGuidance, setComposer, guidanceCovered } = useComposerOverlap();
+  const submitJob = () => {
+    const input = jobInput.trim();
+    if (unavailable || !input) return;
+    preparedInput.current = false;
+    void withCardFocus(
+      () => search.mutate("/dashboard/api/jobs/custom/start/", { input }, requiredCents),
+      "footer",
+    );
+  };
   useEffect(() => {
     setCount(1);
-    if (preparedLink.current) {
+    if (preparedInput.current) {
       setMode("take");
       return;
     }
     setMode("find");
-    setLink("");
+    setJobInput("");
   }, [resetVersion, setMode, setCount]);
   const resettable = [
     "failed",
@@ -76,6 +70,8 @@ export function DashboardActionCard({
     "completed",
     "save-warning",
   ].includes(scenario);
+  const showReset = resettable && !active && !normal;
+  const composing = mode === "take" && !showReset;
   const description = warning
     ? search.retryAttempts > 0
       ? "Progress is unconfirmed. Refresh the message card to check again."
@@ -97,9 +93,9 @@ export function DashboardActionCard({
       hydratedRun.current !== run.id
     ) {
       hydratedRun.current = run.id;
-      if (preparedLink.current) return;
+      if (preparedInput.current) return;
       setMode("take");
-      setLink(run.input_url);
+      setJobInput(run.input_url);
     }
   }, [run.id, run.mode, run.input_url, active, setMode]);
   return (
@@ -107,7 +103,7 @@ export function DashboardActionCard({
       <GridCard
         size={2}
         mobileSize={2}
-        className="dashboard-action"
+        className={`dashboard-action${composing ? " dashboard-action--composing" : ""}`}
         label="Job actions"
         heading={
           <CardHeader
@@ -147,7 +143,7 @@ export function DashboardActionCard({
           />
         }
         footer={
-          resettable && !active && !normal ? (
+          showReset ? (
             <CardFooter>
               <GlassButton
                 isDisabled={busy || retrying}
@@ -160,80 +156,64 @@ export function DashboardActionCard({
                   : "New search"}
               </GlassButton>
             </CardFooter>
-          ) : (
+          ) : mode === "find" ? (
             <CardFooter
               as="form"
-              id={formId}
               className="dashboard-action-form"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (unavailable) return;
-                if (mode === "find" && Number.isInteger(count) && count > 0)
-                  void withCardFocus(
-                    () =>
-                      search.mutate(
-                        "/dashboard/api/mentor/start/",
-                        {
-                          max_jobs: count,
-                        },
-                        requiredCents,
-                      ),
-                    "footer",
-                  );
-                else if (mode === "take" && link.trim()) {
-                  preparedLink.current = false;
-                  void withCardFocus(
-                    () =>
-                      search.mutate(
-                        "/dashboard/api/jobs/custom/start/",
-                        {
-                          input: link.trim(),
-                        },
-                        requiredCents,
-                      ),
-                    "footer",
-                  );
-                }
+                if (unavailable || !Number.isInteger(count) || count <= 0) return;
+                void withCardFocus(
+                  () =>
+                    search.mutate(
+                      "/dashboard/api/mentor/start/",
+                      { max_jobs: count },
+                      requiredCents,
+                    ),
+                  "footer",
+                );
               }}
             >
-              {mode === "find" ? (
-                <>
-                  <NumberStepper
-                    value={count}
-                    onChange={setCount}
-                    disabled={active || !normal || busy || retrying}
-                    layout="arrows"
-                  />
-                  <div className="dashboard-run-actions">
-                    <StatefulGlassButton
-                      type="submit"
-                      state={processing ? "processing" : "ready"}
-                      label={processing ? "Processing…" : "Start"}
-                      color={processing ? "pending" : "primary"}
-                      icon={processing ? <Spinner color="current" size="sm" /> : undefined}
-                      busy={processing}
-                      disabled={unavailable}
-                    />
-                  </div>
-                </>
-              ) : (
-                <SingleLineInput
-                  className="dashboard-action-link ui-input-field--shell-focus"
-                  type="url"
-                  maxLength={2048}
-                  required
-                  aria-label="LinkedIn job posting URL"
-                  placeholder="https://www.linkedin.com/jobs/view/…"
-                  value={link}
+              <NumberStepper
+                value={count}
+                onChange={setCount}
+                disabled={active || !normal || busy || retrying}
+                layout="arrows"
+              />
+              <div className="dashboard-run-actions">
+                <StatefulGlassButton
+                  type="submit"
+                  state={processing ? "processing" : "ready"}
+                  label={processing ? "Processing…" : "Start"}
+                  color={processing ? "pending" : "primary"}
+                  icon={processing ? <Spinner color="current" size="sm" /> : undefined}
+                  busy={processing}
+                  disabled={unavailable}
+                />
+              </div>
+            </CardFooter>
+          ) : (
+            <div className="dashboard-action-dock">
+              <div ref={setComposer} className="dashboard-action-composer">
+                <ExpandableInput
+                  maxLength={20_000}
+                  aria-label="Job link or description"
+                  inputName="job input"
+                  placeholder="Paste a job link or description…"
+                  value={jobInput}
                   disabled={!normal && !processing}
-                  trailingAction={submitButton}
+                  busy={processing}
+                  busyColor="pending"
+                  submitDisabled={unavailable}
+                  submitLabel={processing ? "Processing…" : "Submit job"}
+                  onSubmitValue={submitJob}
                   onChange={(event) => {
-                    if (processing) preparedLink.current = true;
-                    setLink(event.target.value);
+                    if (processing) preparedInput.current = true;
+                    setJobInput(event.target.value);
                   }}
                 />
-              )}
-            </CardFooter>
+              </div>
+            </div>
           )
         }
       >
@@ -252,10 +232,14 @@ export function DashboardActionCard({
             </p>
           </Tab>
           <Tab key="take" title="Take a Job">
-            <p>
+            <p
+              ref={setGuidance}
+              className="dashboard-action-guidance"
+              aria-hidden={guidanceCovered || undefined}
+            >
               <MotionSwap value={description || "take"}>
                 {description ||
-                  "Paste a LinkedIn job link and submit it to prepare your tailored resume and cover letter."}
+                  "Paste a job link or description to prepare your tailored resume and cover letter."}
               </MotionSwap>
             </p>
           </Tab>

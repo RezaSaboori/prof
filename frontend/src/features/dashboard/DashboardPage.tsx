@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CardGrid } from "@/components/ui/CardGrid";
+import { motionEasing } from "@/components/ui/motion/motionPresets";
 import { useDashboardSearch } from "./DashboardSearchContext";
 import { DashboardMessageCard } from "./DashboardMessageCard";
 import { DashboardActionCard } from "./DashboardActionCard";
@@ -22,6 +23,35 @@ export default function DashboardPage({
   onReview: () => void;
 }) {
   const search = useDashboardSearch();
+  const page = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = page.current;
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (!element || preference.matches) return;
+    const cards = element.querySelectorAll(".dashboard-grid > .ui-grid-card");
+    const animations = Array.from(cards, (card, index) =>
+      card.animate(
+        [
+          { opacity: 0, transform: "translateY(12px) scale(0.97)" },
+          { opacity: 1, transform: "none" },
+        ],
+        {
+          duration: 280,
+          delay: Math.min(index, 5) * 46,
+          easing: motionEasing,
+          fill: "backwards",
+        },
+      ),
+    );
+    const cancel = () => animations.forEach((animation) => animation.cancel());
+    element.addEventListener("focusin", cancel);
+    preference.addEventListener("change", cancel);
+    return () => {
+      cancel();
+      element.removeEventListener("focusin", cancel);
+      preference.removeEventListener("change", cancel);
+    };
+  }, []);
   const [mode, setMode] = useState("find");
   const [count, setCount] = useState(1);
   const [visible, setVisible] = useState(!document.hidden);
@@ -60,7 +90,7 @@ export default function DashboardPage({
   const previewCents =
     canPreview && mode === "find" && count > 1 ? count * 200 : 0;
   return (
-    <div className="page-content">
+    <div className="page-content" ref={page}>
       <CardGrid
         className="dashboard-grid"
         minColumnWidth={200}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { usePageRevealed } from "@/components/ui/PageLoad";
 import DashboardPage from "./DashboardPage";
 import ProfilePage from "../profile/ProfilePage";
 import JobsPage from "../jobs/JobsPage";
@@ -8,31 +9,39 @@ import { useResumeOnboarding } from "./useResumeOnboarding";
 export default function DashboardWorkspace({
   activeTab,
   onSelectTab,
+  onReady,
 }: {
   activeTab: string;
   onSelectTab: (tab: string) => void;
+  onReady: () => void;
 }) {
   const search = useSearchRun();
   const resume = useResumeOnboarding();
+  const revealed = usePageRevealed();
+  const resumePending = resume.resource.pending && !resume.resource.data;
+  useEffect(() => {
+    if (activeTab === "jobs" || !resumePending) onReady();
+  }, [activeTab, onReady, resumePending]);
   const [visited, setVisited] = useState<string[]>([activeTab]);
   useEffect(() => {
     setVisited((previous) =>
       previous.includes(activeTab) ? previous : [...previous, activeTab],
     );
-    document.title = `${activeTab === "infos" ? "Information" : activeTab === "jobs" ? "Jobs" : "Dashboard"} – Prof`;
+    document.title = `${activeTab === "profile" ? "Profile" : activeTab === "jobs" ? "Jobs" : "Dashboard"} – Prof`;
   }, [activeTab]);
+  if (!revealed) return null;
   return (
     <DashboardSearchContext.Provider value={search}>
-      {["home", "infos", "jobs"].map((key) => (
+      {["home", "jobs", "profile"].map((key) => (
         <div key={key} hidden={key !== activeTab}>
           {(visited.includes(key) || key === activeTab) &&
             (key === "home" ? (
               <DashboardPage
                 resume={resume}
                 active={activeTab === "home"}
-                onReview={() => onSelectTab("infos")}
+                onReview={() => onSelectTab("profile")}
               />
-            ) : key === "infos" ? (
+            ) : key === "profile" ? (
               <ProfilePage resume={resume} />
             ) : (
               <JobsPage active={activeTab === "jobs"} />

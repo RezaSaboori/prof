@@ -470,6 +470,10 @@
 }
 
 .glass-navigation__indicator {
+  --glass-indicator-left: var(--active-indicator-left, 0px);
+  --glass-indicator-top: var(--active-indicator-top, var(--tab-rail-inset));
+  --glass-indicator-width: var(--active-indicator-width, 0px);
+  --glass-indicator-height: var(--active-indicator-height, 0px);
   position: relative;
   isolation: isolate;
 }
@@ -507,14 +511,11 @@
 .glass-navigation__indicator::after {
   content: "";
   position: absolute;
-  inset-block-start: var(--active-indicator-top, var(--tab-rail-inset));
-  height: var(
-    --active-indicator-height,
-    calc(100% - 2 * var(--tab-rail-inset))
-  );
+  inset-block-start: var(--glass-indicator-top);
+  height: var(--glass-indicator-height);
   left: 0;
-  width: var(--active-indicator-width, 0px);
-  transform: translateX(var(--active-indicator-left, 0px));
+  width: var(--glass-indicator-width);
+  transform: translateX(var(--glass-indicator-left));
   opacity: var(--active-indicator-opacity, 0);
   border-radius: var(--border-radius-pill);
   z-index: -1;
@@ -525,6 +526,31 @@
     height var(--motion-duration-slow) var(--motion-easing-easeInOut),
     inset-block-start var(--motion-duration-slow) var(--motion-easing-easeInOut),
     opacity var(--motion-duration-normal) var(--motion-easing-easeInOut);
+}
+
+/* glass-layout-clip: The foreground changes color only within the blue glass edge. */
+.glass-navigation__indicator > .glass-selection-foreground {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  color: var(--color-gray1);
+  opacity: var(--active-indicator-opacity, 0);
+  clip-path: inset(
+    var(--glass-indicator-top)
+    calc(100% - var(--glass-indicator-left) - var(--glass-indicator-width))
+    calc(100% - var(--glass-indicator-top) - var(--glass-indicator-height))
+    var(--glass-indicator-left)
+    round var(--border-radius-pill)
+  );
+  transition:
+    clip-path var(--motion-duration-slow) var(--motion-easing-settle),
+    opacity var(--motion-duration-normal) var(--motion-easing-settle);
+}
+
+.glass-navigation__indicator:has(> .glass-selection-foreground)::after {
+  transition-timing-function: var(--motion-easing-settle);
 }
 
 :root :is(.blue-glass, .blue-glass-transparent),
@@ -538,16 +564,24 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .glass-navigation__indicator::after {
+  .glass-navigation__indicator::after,
+  .glass-navigation__indicator > .glass-selection-foreground {
     transition-property: opacity;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .glass-navigation__indicator[data-swiping]::after {
-    transform: translateX(
-      calc(var(--active-indicator-left, 0px) + var(--island-swipe-offset, 0px))
+  .glass-navigation__indicator[data-swiping] {
+    --glass-indicator-left: calc(
+      var(--active-indicator-left, 0px) + var(--island-swipe-offset, 0px)
     );
+    --glass-indicator-width: var(
+      --island-swipe-width,
+      var(--active-indicator-width, 0px)
+    );
+  }
+  .glass-navigation__indicator[data-swiping]::after,
+  .glass-navigation__indicator[data-swiping] > .glass-selection-foreground {
     transition: none;
   }
 }

@@ -22,6 +22,7 @@ class FrontendTests(TestCase):
         response = self.client.get('/dashboard/')
         self.assertTemplateUsed(response, 'frontend.html')
         self.assertContains(response, 'prof-bootstrap')
+        self.assertContains(response, 'href="http://127.0.0.1:5183/src/assets/loading.svg" crossorigin fetchpriority="high"')
         self.assertNotContains(response, '</script><script>alert(1)</script>')
         self.assertContains(response, '\\u003C/script\\u003E')
         self.assertEqual(response['Cache-Control'], 'no-store')
@@ -60,7 +61,7 @@ class FrontendTests(TestCase):
 
     def test_routes_and_unknown_paths(self):
         self.client.force_login(self.user)
-        for path in ['/', '/dashboard/', '/dashboard/infos/', '/dashboard/jobs/']:
+        for path in ['/', '/dashboard/', '/dashboard/profile/', '/dashboard/jobs/']:
             self.assertTemplateUsed(self.client.get(path), 'frontend.html')
         self.assertEqual(self.client.get('/does-not-exist/').status_code, 404)
 
@@ -77,8 +78,12 @@ class FrontendTests(TestCase):
             with override_settings(FRONTEND_DIST_DIR=Path(directory)):
                 with self.assertRaises(ImproperlyConfigured): self.client.get('/')
                 (Path(directory) / '.vite').mkdir()
-                (Path(directory) / '.vite/manifest.json').write_text(json.dumps({'index.html': {'file': 'assets/app.js', 'css': ['assets/app.css']}}))
+                (Path(directory) / '.vite/manifest.json').write_text(json.dumps({
+                    'index.html': {'file': 'assets/app.js', 'css': ['assets/app.css']},
+                    'src/assets/loading.svg': {'file': 'assets/loading-hash.svg'},
+                }))
                 response = self.client.get('/')
                 self.assertContains(response, '/static/frontend/assets/app.js')
                 self.assertContains(response, '/static/frontend/assets/app.css')
+                self.assertContains(response, 'href="/static/frontend/assets/loading-hash.svg" crossorigin fetchpriority="high"')
                 self.assertNotContains(response, '@vite/client')

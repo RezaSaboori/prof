@@ -387,13 +387,27 @@ class MentorStartTests(TestCase):
         self.assertEqual(self.custom({'input': 'https://linkedin.com/jobs/view/999/'}).status_code, 409)
         post.assert_called_once()
 
+    @override_settings(N8N_API_KEY='', N8N_GATEWAY_URL_CUSTOM='https://n8n.example/webhook/custom')
     @patch('apps.dashboard.views_mentor.requests.post')
     @patch('apps.dashboard.views_mentor.requests.get')
-    def test_invalid_custom_links_do_not_contact_services(self, get, post):
-        for value in (None, '', '  ', 123, 'javascript:alert(1)', 'http://localhost/jobs/view/123',
-                      'https://linkedin.com.evil.example/jobs/view/123', 'https://linkedin.com/feed/',
-                      'https://user:secret@linkedin.com/jobs/view/123', 'https://linkedin.com:9999/jobs/view/123'):
-            with self.subTest(value=value):
+    def test_custom_dispatches_other_links_and_multiline_text(self, get, post):
+        get.return_value.json.return_value = [{'id': 3, 'resume_confirmation': True}]
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {'message': 'Workflow was started'}
+        for value in ('https://careers.example.org/jobs/designer', 'Product designer\n' + 'Portfolio required. ' * 200 + 'Remote'):
+            with self.subTest(value=value[:80]):
+                response = self.custom({'input': value})
+                self.assertEqual(response.status_code, 200)
+                run = MentorRun.objects.get()
+                self.assertEqual(run.input_url, value)
+                self.assertEqual(post.call_args.kwargs['json'][0]['input'], value)
+                run.delete()
+
+    @patch('apps.dashboard.views_mentor.requests.post')
+    @patch('apps.dashboard.views_mentor.requests.get')
+    def test_invalid_custom_input_does_not_contact_services(self, get, post):
+        for value in (None, '', '  ', 123, 'x' * 20_001, 'invalid\x00text'):
+            with self.subTest(value=str(value)[:80]):
                 self.assertEqual(self.custom({'input': value}).status_code, 400)
         get.assert_not_called()
         post.assert_not_called()

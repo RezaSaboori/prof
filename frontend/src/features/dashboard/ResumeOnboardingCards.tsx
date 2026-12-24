@@ -10,7 +10,7 @@ import { GlassIconButton } from "@/components/ui/iconButtons/GlassIconButton";
 import { ExpandableInput } from "@/components/ui/inputs/ExpandableInput";
 import { MotionSwap } from "@/components/ui/motion/MotionSwap";
 import { bootstrap } from "@/lib/bootstrap";
-import { MOBILE_MEDIA_QUERY } from "@/config/responsive";
+import { useComposerOverlap } from "./useComposerOverlap";
 import pdfIcon from "@/assets/resume-pdf.svg";
 import {
   isResumeProcessing,
@@ -70,7 +70,7 @@ export function ResumeMessage({
           }
           end={
             <span
-              className="ui-card-emoji glass glass--light"
+              className="ui-card-emoji"
               aria-hidden="true"
             >
               <span className="ui-card-emoji__glyph">
@@ -135,7 +135,7 @@ export function ResumeOnboardingCards({
     title = "Your resume is ready to review";
     emoji = "success";
     message =
-      "Go to Info’s to review and confirm the details from your resume. Then you can start finding jobs.";
+      "Go to Profile to review and confirm the details from your resume. Then you can start finding jobs.";
   } else if (analyzing) {
     title = "We’re working on your resume";
     emoji = "search";
@@ -212,7 +212,7 @@ export function ResumeOnboardingCards({
               <CardFooter>
                 {review ? (
                   <GlassButton color="primary" onPress={onReview}>
-                    Go to Info’s
+                    Go to Profile
                   </GlassButton>
                 ) : (
                   <GlassButton onPress={() => void reload()}>
@@ -254,30 +254,7 @@ function ResumeIntake({
   useLayoutEffect(() => {
     if (phase === "failed" || resume.issue) setEditorOpen(false);
   }, [phase, resume.issue]);
-  const [guidance, setGuidance] = useState<HTMLParagraphElement | null>(null);
-  const [composer, setComposer] = useState<HTMLDivElement | null>(null);
-  const [guidanceCovered, setGuidanceCovered] = useState(false);
-  useLayoutEffect(() => {
-    if (!guidance || !composer) return;
-    const mobile = window.matchMedia(MOBILE_MEDIA_QUERY);
-    const measure = () => {
-      setGuidanceCovered(
-        !mobile.matches &&
-          composer.getBoundingClientRect().top + 1 <
-            guidance.getBoundingClientRect().bottom,
-      );
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(guidance);
-    observer.observe(composer);
-    if (guidance.parentElement) observer.observe(guidance.parentElement);
-    mobile.addEventListener("change", measure);
-    return () => {
-      observer.disconnect();
-      mobile.removeEventListener("change", measure);
-    };
-  }, [guidance, composer]);
+  const { setGuidance, setComposer, guidanceCovered } = useComposerOverlap();
   const draft = resume.resource.data?.draft;
   const file = resume.upload || draft;
   const choose = () => fileInput.current?.click();

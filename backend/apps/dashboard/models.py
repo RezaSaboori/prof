@@ -10,7 +10,8 @@ class MentorRun(models.Model):
     profile_id = models.BigIntegerField(null=True)
     max_jobs = models.PositiveIntegerField()
     mode = models.CharField(max_length=10, default='mentor', choices=[('mentor', 'Mentor'), ('search', 'Search'), ('custom', 'Custom')])
-    input_url = models.URLField(max_length=2048, blank=True)
+    # Keep the existing field name for stored runs and API clients.
+    input_url = models.TextField(max_length=20_000, blank=True)
     status = models.CharField(max_length=20, default='starting')
     outcome = models.CharField(max_length=20, blank=True)
     execution_id = models.CharField(max_length=100, blank=True)

@@ -9,18 +9,35 @@ export interface NavigationItem {
   icon: IconName;
   end?: boolean;
 }
+
+function NavigationItemContent({
+  icon,
+  label,
+  desktop = false,
+}: Pick<NavigationItem, "icon" | "label"> & { desktop?: boolean }) {
+  return (
+    <>
+      {desktop && (
+        <span className="prof-navigation__hover glass" aria-hidden="true" />
+      )}
+      <Icon name={icon} />
+      <span>{label}</span>
+    </>
+  );
+}
+
 export function NavigationIsland({
   items,
   label,
-  compact = false,
   activeKey,
   onSelect,
+  desktop = false,
 }: {
   items: NavigationItem[];
   label: string;
-  compact?: boolean;
   activeKey?: string;
   onSelect?: (key: string) => void;
+  desktop?: boolean;
 }) {
   const rail = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -29,26 +46,23 @@ export function NavigationIsland({
     const stopIndicator = observeGlassTabIndicator(
       rail.current,
       selectedSelector,
-      undefined,
-      undefined,
-      true,
     );
-    const stopSwipe = observeIslandSwipe(
+    const stopSwipe = desktop ? undefined : observeIslandSwipe(
       rail.current,
       ".prof-navigation__item",
       selectedSelector,
-      true,
+      { mobileOnly: true },
     );
     return () => {
-      stopSwipe();
+      stopSwipe?.();
       stopIndicator();
     };
-  }, []);
+  }, [desktop]);
   return (
     <nav
       ref={rail}
       aria-label={label}
-      className={`prof-navigation glass-transparent glass-navigation glass-tab-rail glass-navigation__indicator${compact ? " prof-navigation--compact" : ""}`}
+      className={`prof-navigation prof-navigation--${desktop ? "desktop" : "mobile"} glass-transparent glass-navigation glass-tab-rail glass-navigation__indicator`}
     >
       {items.map((item) =>
         onSelect ? (
@@ -56,46 +70,37 @@ export function NavigationIsland({
             key={item.to}
             type="button"
             aria-current={activeKey === item.to ? "page" : undefined}
-            className="glass-tab-rail__button glass-navigation__item prof-navigation__item"
+            className="glass-tab-rail__button prof-navigation__item"
             aria-label={item.label}
             onClick={() => onSelect(item.to)}
           >
-            <Icon name={item.icon} />
-            <MeasuredLabel label={item.label} />
+            <NavigationItemContent icon={item.icon} label={item.label} desktop={desktop} />
           </button>
         ) : (
           <NavLink
             key={item.to}
             to={item.to}
             end={item.end}
-            className="glass-tab-rail__button glass-navigation__item prof-navigation__item"
+            className="glass-tab-rail__button prof-navigation__item"
             aria-label={item.label}
           >
-            <Icon name={item.icon} />
-            <MeasuredLabel label={item.label} />
+            <NavigationItemContent icon={item.icon} label={item.label} desktop={desktop} />
           </NavLink>
         ),
       )}
+      {!desktop && <div
+        className="glass-tab-rail glass-selection-foreground prof-navigation__coverage"
+        aria-hidden="true"
+      >
+        {items.map((item) => (
+          <span
+            key={item.to}
+            className="glass-tab-rail__button prof-navigation__item"
+          >
+            <NavigationItemContent icon={item.icon} label={item.label} />
+          </span>
+        ))}
+      </div>}
     </nav>
-  );
-}
-function MeasuredLabel({ label }: { label: string }) {
-  const text = useRef<HTMLSpanElement>(null),
-    frame = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const measure = () =>
-      frame.current?.style.setProperty(
-        "--label-width",
-        `${text.current?.offsetWidth ?? 0}px`,
-      );
-    measure();
-    const observer = new ResizeObserver(measure);
-    if (text.current) observer.observe(text.current);
-    return () => observer.disconnect();
-  }, [label]);
-  return (
-    <span ref={frame} className="prof-navigation__label">
-      <span ref={text}>{label}</span>
-    </span>
   );
 }

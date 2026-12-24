@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import RedirectView
 from . import views
 from .views_resume import onboarding
 from .views_mentor import start_mentor, start_custom, mentor_status, mentor_acknowledge, mentor_stop, mentor_quote, mentor_stop_preview
@@ -22,7 +23,8 @@ urlpatterns = [
     path('api/mentor/stop-preview/', mentor_stop_preview, name='mentor_stop_preview'),
     path('api/mentor/quote/', mentor_quote, name='mentor_quote'),
     path('', views.index, name='index'),
-    path('infos/', views.infos, name='infos'),
+    path('profile/', views.profile, name='profile'),
+    path('infos/', RedirectView.as_view(pattern_name='dashboard:profile')),
     path('jobs/', views.jobs, name='jobs'),
 
     # ── User-info API ────────────────────────────────────────────────────────

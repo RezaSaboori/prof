@@ -234,9 +234,9 @@ test("resume onboarding stages a PDF, survives reload, and unlocks jobs after co
   await expect.poll(() => submissions.length).toBe(2);
   status.phase = "review";
   status.resume_analysis = true;
-  await page.getByRole("button", { name: "Go to Info’s" }).click();
+  await page.getByRole("button", { name: "Go to Profile" }).click();
   await expect(
-    page.getByRole("heading", { name: "Your information" }),
+    page.getByRole("heading", { name: "Profile" }),
   ).toBeVisible();
   await expect(page.locator("h1 + form.profile-form")).toBeVisible();
   await page.getByRole("button", { name: "Confirm information" }).click();
@@ -245,7 +245,7 @@ test("resume onboarding stages a PDF, survives reload, and unlocks jobs after co
     page.getByRole("heading", { name: "Everything is done." }),
   ).toBeVisible();
   await expect(page.getByRole("tab", { name: "Find Jobs" })).toBeVisible();
-  await page.getByRole("button", { name: "Info’s", exact: true }).click();
+  await page.getByRole("button", { name: /^(Profile|Info’s)$/ }).click();
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(
     page.getByText("Ready when you are. Find your next opportunity with Prof."),

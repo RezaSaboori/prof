@@ -18,7 +18,7 @@ export default function ProfilePage({ resume }: { resume: ResumeOnboarding }) {
   const blocker = useUnsavedChanges(profile.dirty);
   return (
     <div className="page-content ui-stack">
-      <h1>Your information</h1>
+      <h1>Profile</h1>
       <form
         className="profile-form ui-stack"
         onSubmit={(e) => {

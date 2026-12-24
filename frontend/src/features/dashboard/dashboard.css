@@ -1,6 +1,18 @@
 .dashboard-tips {
   container: dashboard-tips / inline-size;
 }
+/* glass-layout-clip: Scroll tip text inside the card, between the title and navigation. */
+.ui-grid-card.dashboard-tips > .container__body.custom-scrollbar {
+  --container-scroll-clearance: 0px;
+  overflow: hidden auto;
+}
+.dashboard-tips__content {
+  flex: 1 0 auto;
+}
+.dashboard-tips__content > .ui-motion-swap {
+  display: flex;
+  align-items: flex-start;
+}
 .dashboard-tips .dashboard-tips__navigation {
   flex-wrap: nowrap;
 }
@@ -60,22 +72,42 @@
 @media (max-width: 960px) {
   .dashboard-grid[data-mobile-grow-rows="true"]
     > .ui-grid-card:is(.dashboard-balance, .dashboard-tips) {
-    block-size: max(16rem, var(--card-grid-cell-size));
+    --dashboard-small-card-heading: calc(
+      var(--font-size-xl) * var(--line-height-normal)
+    );
+    gap: var(--spacing-sm);
+    block-size: max(
+      var(--card-grid-cell-size),
+      calc(
+        2 * (var(--container-padding) + var(--spacing-sm)) +
+        var(--dashboard-small-card-heading) + var(--control-height) + 3lh
+      )
+    );
+  }
+  .dashboard-grid[data-mobile-grow-rows="true"]
+    > .ui-grid-card:is(.dashboard-balance, .dashboard-tips)
+    > .container__header {
+    min-block-size: var(--dashboard-small-card-heading);
   }
   .dashboard-grid[data-mobile-grow-rows="true"]
     > .ui-grid-card:is(.dashboard-balance, .dashboard-tips)
     > .container__body {
     flex: 1 1 0;
   }
-  /* glass-layout-clip: Keep long tips and wallet content in their body scrollports. */
+  /* glass-layout-clip: Keep overflow within the three-line mobile reading area. */
   .dashboard-grid[data-mobile-grow-rows="true"]
-    > .ui-grid-card:is(.dashboard-balance, .dashboard-tips)
+    > .dashboard-tips.ui-grid-card > .container__body {
+    --container-scroll-content-limit: 3lh;
+    overflow: hidden auto;
+  }
+  /* glass-layout-clip: Keep wallet content in its body scrollport. */
+  .dashboard-grid[data-mobile-grow-rows="true"]
+    > .ui-grid-card.dashboard-balance
     > .container__body[data-scroll-needed] {
     --container-scroll-clearance: var(--spacing-2xl);
     overflow: auto;
   }
   .dashboard-tips__content {
-    flex: 1 0 auto;
     touch-action: pan-y pinch-zoom;
   }
 }
@@ -108,9 +140,10 @@
   min-block-size: var(--control-height);
   flex: none;
 }
+:is(.dashboard-resume-write__composer, .dashboard-action-composer) {
+  --ui-input-max-text-height: calc(6rem + 1lh);
+}
 .dashboard-resume-write__composer {
-  --resume-composer-height-limit: calc(6rem + 1lh);
-  --ui-input-max-text-height: var(--resume-composer-height-limit);
   display: flex;
   align-items: flex-end;
   gap: var(--spacing-sm);
@@ -119,12 +152,12 @@
   flex: none;
 }
 @media (width > 960px) {
-  .dashboard-resume-write__guidance {
+  :is(.dashboard-resume-write__guidance, .dashboard-action-guidance) {
     transition:
       opacity var(--motion-duration-normal) var(--motion-easing-easeOut),
       filter var(--motion-duration-normal) var(--motion-easing-easeOut);
   }
-  .dashboard-resume-write__guidance[aria-hidden="true"] {
+  :is(.dashboard-resume-write__guidance, .dashboard-action-guidance)[aria-hidden="true"] {
     opacity: 0;
     filter: blur(4px);
   }
@@ -133,18 +166,42 @@
   }
   .dashboard-resume-write__composer {
     --ui-input-max-text-height: 100cqb;
+  }
+  /* The desktop composer grows into the guidance while keeping its bottom edge anchored. */
+  :is(.dashboard-resume-write__composer, .dashboard-action-composer) {
     position: absolute;
     z-index: 1;
     inset-inline: 0;
     inset-block-end: 0;
   }
-  .dashboard-resume-write__composer .ui-input-shell {
+  .dashboard-action--composing {
+    container-type: size;
+  }
+  .dashboard-action-dock {
+    position: relative;
+    min-block-size: var(--control-height);
+  }
+  .dashboard-action-composer {
+    --dashboard-action-composer-space: calc(
+      100cqb - max(
+        calc(var(--button-height-compact) + 2 * var(--spacing-xs)),
+        var(--card-grid-header-size, 0px)
+      ) - var(--spacing-md)
+    );
+    --ui-input-max-text-height: min(
+      calc(6rem + 1lh), var(--dashboard-action-composer-space)
+    );
+  }
+  .dashboard-action-composer .ui-expandable-input[data-expanded="true"] {
+    --ui-input-max-text-height: var(--dashboard-action-composer-space);
+  }
+  :is(.dashboard-resume-write__composer, .dashboard-action-composer) .ui-input-shell {
     --ui-input-surface: color-mix(in srgb, var(--color-gray1) 72%, transparent);
     backdrop-filter: blur(var(--glass-backdrop-blur));
   }
 }
 @media (width > 960px) and (prefers-reduced-motion: reduce) {
-  .dashboard-resume-write__guidance[aria-hidden="true"] {
+  :is(.dashboard-resume-write__guidance, .dashboard-action-guidance)[aria-hidden="true"] {
     filter: none;
   }
 }
@@ -325,12 +382,6 @@
 }
 .dashboard-action-form > .ui-state-button {
   flex: 1 1 max-content;
-}
-.dashboard-action-form > .ui-input-shell {
-  flex: 1 1 100%;
-}
-.dashboard-action-form .dashboard-action-link {
-  font-size: var(--font-size-control-sm);
 }
 .dashboard-message.red-glass .ui-status--error {
   color: inherit;

@@ -30,11 +30,15 @@ def frontend_response(request, *, page='home', context=None):
                  'showcase': settings.DEBUG}
     dev_url = settings.VITE_DEV_SERVER_URL.rstrip('/') if settings.DEBUG else ''
     scripts, styles = [], []
+    loading_url = dev_url + '/src/assets/loading.svg' if dev_url else ''
     if not dev_url:
         manifest_path = Path(settings.FRONTEND_DIST_DIR) / '.vite' / 'manifest.json'
         try:
             manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
             entry = manifest['index.html']
+            loading_asset = manifest.get('src/assets/loading.svg')
+            if loading_asset:
+                loading_url = static('frontend/' + loading_asset['file'])
             seen = set()
 
             def visit(chunk):
@@ -51,9 +55,10 @@ def frontend_response(request, *, page='home', context=None):
         except (OSError, ValueError, KeyError) as exc:
             raise ImproperlyConfigured('React assets are missing. Run npm ci && npm run build in frontend/, or set VITE_DEV_SERVER_URL for development.') from exc
     titles = {'home': 'Prof - Your Autonomous Career Agent', 'dashboard': 'Dashboard – Prof',
-              'infos': 'Information – Prof', 'jobs': 'Jobs – Prof', 'pin': 'Enter Pin – Prof', 'login': 'Sign In – Prof'}
+              'profile': 'Profile – Prof', 'jobs': 'Jobs – Prof', 'pin': 'Enter Pin – Prof', 'login': 'Sign In – Prof'}
     response = render(request, 'frontend.html', {'bootstrap': bootstrap, 'dev_url': dev_url,
-                      'scripts': scripts, 'styles': styles, 'title': titles.get(page, 'Prof'),
+                      'scripts': scripts, 'styles': styles, 'loading_url': loading_url,
+                      'title': titles.get(page, 'Prof'),
                       'favicon_url': dev_url + '/prof.svg' if dev_url else static('frontend/prof.svg')})
     response['Cache-Control'] = 'no-store'
     return response

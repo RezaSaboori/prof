@@ -1,9 +1,7 @@
 """Route Start to Search for saved preferences, otherwise Mentor."""
 import json
 import logging
-import re
 import uuid
-from urllib.parse import urlsplit
 
 import requests
 from django.conf import settings
@@ -13,7 +11,6 @@ from django.views.decorators.http import require_GET
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.core.exceptions import ValidationError
-from django.core.validators import URLValidator
 from .models import MentorRun
 from .services.mentor_tracking import ACTIVE, SUPPORT, api_get, reconcile, serialize, cancel_run, CancellationUnconfirmed
 from .services.search_preferences import PREFERENCE_LABELS, preference_keywords
@@ -57,24 +54,15 @@ def _start_job(request, custom=False):
     try:
         data = json.loads(request.body)
     except (ValueError, UnicodeDecodeError):
-        return error('Please provide a valid job count.', 400)
-    input_url = ''
+        return error('Please provide a job link or description.' if custom else 'Please provide a valid job count.', 400)
+    job_input = ''
     if custom:
-        input_url = data.get('input') if isinstance(data, dict) else None
-        if not isinstance(input_url, str):
-            return error('Please provide a LinkedIn job link.', 400)
-        input_url = input_url.strip()
-        try:
-            URLValidator(schemes=['https', 'http'])(input_url)
-            parsed = urlsplit(input_url)
-            host = (parsed.hostname or '').lower()
-            if (len(input_url) > 2048 or parsed.username or parsed.password
-                    or parsed.port not in (None, 80, 443)
-                    or not (host == 'linkedin.com' or host.endswith('.linkedin.com'))
-                    or not re.fullmatch(r'/jobs/view/(?:[^/?#]*-)?\d+/?', parsed.path)):
-                raise ValidationError('Invalid job URL')
-        except (ValidationError, ValueError):
-            return error('Please provide a valid LinkedIn job posting link.', 400)
+        value = data.get('input') if isinstance(data, dict) else None
+        if not isinstance(value, str) or not value.strip():
+            return error('Please provide a job link or description.', 400)
+        job_input = value.strip()
+        if len(job_input) > 20_000 or '\x00' in job_input:
+            return error('Please provide valid job text of at most 20,000 characters.', 400)
     max_jobs = 1 if custom else data.get('max_jobs') if isinstance(data, dict) else None
     if type(max_jobs) is not int or not 1 <= max_jobs <= 2147483647:
         return error('Choose a whole number of jobs between 1 and 2147483647.', 400)
@@ -87,7 +75,7 @@ def _start_job(request, custom=False):
         if existing.status not in ACTIVE:
             existing = None
     if existing:
-        if custom != (existing.mode == 'custom') or (custom and existing.input_url != input_url):
+        if custom != (existing.mode == 'custom') or (custom and existing.input_url != job_input):
             return error('Another job request is already running. Stop it before submitting a new request.', 409)
         return JsonResponse({'success': True, 'run': serialize(reconcile(existing))})
     if not billing.dispatch_available():
@@ -99,13 +87,13 @@ def _start_job(request, custom=False):
         return error('Invalid request reference.', 400)
     previous = MentorRun.objects.filter(pk=request_id).first()
     if previous:
-        if previous.user_id != request.user.pk or previous.max_jobs != max_jobs or previous.input_url != input_url:
+        if previous.user_id != request.user.pk or previous.max_jobs != max_jobs or previous.input_url != job_input:
             return error('This request reference has already been used.', 409)
         return JsonResponse({'success': True, 'run': serialize(reconcile(previous))})
     try:
         with transaction.atomic():
             run = MentorRun.objects.create(id=request_id, user=request.user, max_jobs=max_jobs,
-                                           mode='custom' if custom else 'mentor', input_url=input_url)
+                                           mode='custom' if custom else 'mentor', input_url=job_input)
     except IntegrityError:
         return error('Another job request is already running. Please refresh the page.', 409)
     if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_ROLE_KEY:
@@ -166,7 +154,7 @@ def _start_job(request, custom=False):
     payload = {'user_id': user_id, 'max_jobs': max_jobs, 'request_id': str(run.pk)}
     if custom:
         payload.pop('max_jobs')
-        payload['input'] = input_url
+        payload['input'] = job_input
     else:
         payload['keywords'] = keywords or 'Find opportunities aligned with my resume, skills, and preferences.'
     try:

@@ -7,7 +7,7 @@
 /* ── Individual Tab Buttons ────────────────────────────────────── */
 
 .ui-glass-tabs__tab {
-  color: var(--color-gray10);
+  color: var(--color-gray12);
   font-family: var(--font-family-control);
   font-weight: var(--font-weight-control-label);
   font-size: var(--font-size-control);
@@ -17,12 +17,41 @@
   cursor: pointer;
 }
 
-.ui-glass-tabs__tab:not([aria-current], [aria-selected="true"]):hover {
-  color: var(--color-blue);
+@media (hover: hover) {
+  .ui-glass-tabs__list:not([data-swiping])
+    .ui-glass-tabs__tab:not([aria-current], [aria-selected="true"]):hover {
+    color: var(--color-blue);
+  }
 }
 
-.dark .ui-glass-tabs__tab {
-  color: var(--color-gray12);
+.ui-glass-tabs__list > .ui-glass-tabs__foreground {
+  inline-size: auto;
+  padding: inherit;
+  gap: inherit;
+  flex-direction: inherit;
+  justify-content: inherit;
+  align-items: inherit;
+}
+
+.ui-glass-tabs .ui-glass-tabs__tab--paint {
+  color: inherit;
+}
+
+/* During travel both foregrounds follow the pill edge. At rest the selected
+   glyph is painted by the light layer alone, including its antialiased edge. */
+.ui-glass-tabs__list:has(> .ui-glass-tabs__foreground):not([data-swiping])
+  > .ui-glass-tabs__tab[aria-selected="true"]
+  > .ui-glass-tabs__label {
+  color: transparent;
+  transition: color 0s var(--motion-duration-slow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-glass-tabs__list:has(> .ui-glass-tabs__foreground):not([data-swiping])
+    > .ui-glass-tabs__tab[aria-selected="true"]
+    > .ui-glass-tabs__label {
+    transition: none;
+  }
 }
 
 /* The shared indicator follows the selected tab inside the rail. */
@@ -42,7 +71,7 @@
   background: transparent;
   block-size: auto;
 }
-.ui-glass-tabs--swipe {
+.ui-glass-tabs--swipe:not([data-scroll-needed]) {
   touch-action: pan-y pinch-zoom;
 }
 .ui-glass-tabs--swipe .ui-glass-tabs__list {
@@ -56,6 +85,7 @@
   font-size: inherit;
   font-weight: inherit;
   white-space: nowrap;
+  transition: none;
 }
 .ui-glass-tabs__list .ui-glass-tabs__cursor {
   display: none;

@@ -5,9 +5,9 @@ import { GridCard } from "@/components/ui/GridCard";
 import { MotionSwap } from "@/components/ui/motion/MotionSwap";
 
 const tips = [
-  "Update your personal details in Info’s.",
+  "Update your personal details in Profile.",
   "Set your search preferences in Find Jobs settings.",
-  "Paste a LinkedIn job link in Take a Job.",
+  "Paste a job link or description in Take a Job.",
   "Find your tailored resumes and cover letters in Jobs.",
 ];
 

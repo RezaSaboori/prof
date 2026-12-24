@@ -21,6 +21,7 @@ type ExpandableInputProps = Omit<
   inputName: string;
   onSubmitValue: () => void;
   busy?: boolean;
+  submitDisabled?: boolean;
   busyColor?: GlassButtonProps["color"];
   showSubmitLabel?: boolean;
   onExpand?: () => void;
@@ -33,6 +34,7 @@ export function ExpandableInput({
   inputName,
   onSubmitValue,
   busy,
+  submitDisabled,
   busyColor,
   showSubmitLabel,
   onExpand,
@@ -45,6 +47,7 @@ export function ExpandableInput({
   const field = useRef<HTMLTextAreaElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [canExpand, setCanExpand] = useState(false);
+  const canSubmit = !disabled && !readOnly && !submitDisabled && Boolean(value.trim());
   const isExpanded = expanded && Boolean(value);
   const measure = useCallback(
     (input: HTMLTextAreaElement) => {
@@ -85,7 +88,7 @@ export function ExpandableInput({
         )
           return;
         event.preventDefault();
-        if (!disabled && !readOnly && !busy && value.trim()) onSubmitValue();
+        if (canSubmit && !busy) onSubmitValue();
       }}
       trailingAction={
         <span className="ui-input-action-slot ui-expandable-input__actions">
@@ -136,7 +139,7 @@ export function ExpandableInput({
             color={busy ? busyColor : undefined}
             aria-busy={busy || undefined}
             className="ui-expandable-input__send"
-            isDisabled={disabled || readOnly || !value.trim()}
+            isDisabled={!canSubmit}
             isLoading={busy}
             type="button"
             onPress={() => {

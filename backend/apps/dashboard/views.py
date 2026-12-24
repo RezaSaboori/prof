@@ -66,8 +66,8 @@ def index(request):
 
 
 @login_required
-def infos(request):
-    return frontend_response(request, page='infos')
+def profile(request):
+    return frontend_response(request, page='profile')
 
 
 @login_required

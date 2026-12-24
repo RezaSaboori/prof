@@ -105,7 +105,7 @@ export function DashboardMessageCard({ search }: { search: DashboardSearch }) {
           }
           end={
             <span
-              className="ui-card-emoji glass glass--light"
+              className="ui-card-emoji"
               aria-hidden="true"
             >
               <span className="ui-card-emoji__glyph">

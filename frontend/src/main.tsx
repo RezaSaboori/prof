@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from "react";
+import React, { lazy } from "react";
 import ReactDOM from "react-dom/client";
 import {
   createBrowserRouter,
@@ -7,7 +7,6 @@ import {
 } from "react-router-dom";
 import { bootstrap } from "./lib/bootstrap";
 import { SiteLayout, RouteError } from "./layouts/SiteLayout";
-import { Skeleton } from "./components/ui/Skeleton";
 import "./styles/globals.css";
 import "./styles/theme.css";
 import "./styles/motion.css";
@@ -26,11 +25,11 @@ const router = createBrowserRouter([
       { path: "/auth/login/", element: null },
       { path: "/dashboard/", element: protectedPage(null) },
       {
-        path: "/dashboard/infos/",
+        path: "/dashboard/profile/",
         element: protectedPage(
           <Navigate
             to="/dashboard/"
-            state={{ dashboardTab: "infos" }}
+            state={{ dashboardTab: "profile" }}
             replace
           />,
         ),
@@ -62,14 +61,6 @@ const router = createBrowserRouter([
 ]);
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Suspense
-      fallback={
-        <div className="page-content">
-          <Skeleton />
-        </div>
-      }
-    >
-      <RouterProvider router={router} future={{ v7_startTransition: true }} />
-    </Suspense>
+    <RouterProvider router={router} future={{ v7_startTransition: true }} />
   </React.StrictMode>,
 );

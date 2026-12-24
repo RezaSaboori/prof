@@ -7,75 +7,32 @@ export function observeGlassTabIndicator(
   selectedSelector: string,
   revealTab?: (tab: HTMLElement) => void,
   viewport?: HTMLElement | null,
-  expandingLabels = false,
 ) {
   const update = () => {
     const selected = rail.querySelector<HTMLElement>(selectedSelector);
     rail.style.setProperty("--active-indicator-opacity", selected ? "1" : "0");
     if (!selected) return;
 
-    // Measure a settled, invisible copy so label transitions cannot keep
-    // retargeting the indicator. The live controls and their focus stay intact.
-    let measurement = selected;
-    let copy: HTMLElement | undefined;
-    if (expandingLabels && matchMedia("(max-width: 960px)").matches) {
-      copy = rail.cloneNode(true) as HTMLElement;
-      copy.setAttribute("aria-hidden", "true");
-      copy.inert = true;
-      Object.assign(copy.style, {
-        position: "absolute",
-        visibility: "hidden",
-        pointerEvents: "none",
-      });
-      copy
-        .querySelectorAll<HTMLElement>(".prof-navigation__label")
-        .forEach((label) => {
-          label.style.transition = "none";
-        });
-      rail.parentElement?.append(copy);
-      measurement =
-        copy.querySelector<HTMLElement>(selectedSelector) ?? selected;
-    }
     rail.style.setProperty(
       "--active-indicator-width",
-      `${measurement.offsetWidth}px`,
+      `${selected.offsetWidth}px`,
     );
     rail.style.setProperty(
       "--active-indicator-height",
-      `${measurement.offsetHeight}px`,
+      `${selected.offsetHeight}px`,
     );
     rail.style.setProperty(
       "--active-indicator-left",
-      `${measurement.offsetLeft}px`,
+      `${selected.offsetLeft}px`,
     );
     rail.style.setProperty(
       "--active-indicator-top",
-      `${measurement.offsetTop}px`,
+      `${selected.offsetTop}px`,
     );
-    copy?.remove();
     revealTab?.(selected);
   };
 
-  const resize = new ResizeObserver(() => {
-    // Selection already supplied the final destination. Ignore intermediate
-    // layout samples; a new selection still retargets immediately.
-    if (
-      expandingLabels &&
-      rail
-        .getAnimations({ subtree: true })
-        .some(
-          (animation) =>
-            animation.playState === "running" &&
-            (animation.effect as KeyframeEffect | null)?.target instanceof
-              HTMLElement &&
-            (
-              (animation.effect as KeyframeEffect).target as HTMLElement
-            ).classList.contains("prof-navigation__label"),
-        )
-    )
-      return;
-    update();
-  });
+  const resize = new ResizeObserver(update);
   const observeSizes = () => {
     resize.disconnect();
     resize.observe(rail);
@@ -85,8 +42,12 @@ export function observeGlassTabIndicator(
   };
 
   const selection = new MutationObserver((records) => {
-    if (records.some(({ type }) => type === "childList")) observeSizes();
-    else update();
+    const relevant = records.filter(
+      ({ target }) =>
+        !(target instanceof Element && target.closest(".glass-selection-foreground")),
+    );
+    if (relevant.some(({ type }) => type === "childList")) observeSizes();
+    else if (relevant.length) update();
   });
   selection.observe(rail, {
     subtree: true,

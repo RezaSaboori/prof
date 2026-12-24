@@ -60,6 +60,9 @@ test("dashboard fits desktop square cells, content-sized mobile rows and full fo
     expect(tips.width).toBeCloseTo(layout.tracks[0], 1);
     expect(wallet.width).toBeCloseTo(tips.width, 1);
     expect(wallet.height).toBeCloseTo(tips.height, 1);
+    if (width >= 460 && width <= 960) {
+      expect(tips.height).toBeCloseTo(tips.width, 1);
+    }
     if (expectedColumns > 1)
       expect(layout.cards[0].width).toBeGreaterThan(wallet.width * 2);
     else expect(layout.cards[0].width).toBeCloseTo(wallet.width);
@@ -158,7 +161,7 @@ test("tips wrap in both directions and keep focus during rapid navigation", asyn
   const previous = card.getByRole("button", { name: "Previous tip" });
   const next = card.getByRole("button", { name: "Next tip" });
 
-  await expect(activeTip).toHaveText("Update your personal details in Info’s.");
+  await expect(activeTip).toHaveText("Update your personal details in Profile.");
   await previous.press("Enter");
   await expect(activeTip).toHaveText(
     "Find your tailored resumes and cover letters in Jobs.",
@@ -205,6 +208,7 @@ test.describe("mobile Tips", () => {
     const card = page.locator(".dashboard-tips");
     const content = card.getByRole("status");
     const body = card.locator(".container__body");
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const cdp = await context.newCDPSession(page);
     const swipe = async (dx: number, dy: number, cancelled = false) => {
       const box = (await body.boundingBox())!;
@@ -227,6 +231,24 @@ test.describe("mobile Tips", () => {
     };
 
     await expect(content).toContainText("Update your personal details");
+    const threeLineHeights = await content
+      .locator(".ui-motion-swap__face:not([aria-hidden])")
+      .evaluate((face) => {
+        const threeLines = document.createElement("span");
+        threeLines.textContent = "One";
+        threeLines.append(document.createElement("br"), "Two");
+        threeLines.append(document.createElement("br"), "Three");
+        const text = face.firstChild!;
+        face.replaceChild(threeLines, text);
+        const viewport = face.closest(".container__body")!;
+        const heights = {
+          content: viewport.scrollHeight,
+          viewport: viewport.clientHeight,
+        };
+        face.replaceChild(text, threeLines);
+        return heights;
+      });
+    expect(threeLineHeights.content).toBe(threeLineHeights.viewport);
     await body.scrollIntoViewIfNeeded();
     await swipe(-65, 0);
     await expect(card.getByRole("img", { name: "Tip 2 of 4" })).toBeVisible();
@@ -238,12 +260,18 @@ test.describe("mobile Tips", () => {
     const cardHeight = (await card.boundingBox())!.height;
     const footer = card.locator("footer");
     const footerTop = (await footer.boundingBox())!.y;
+    const bodyTop = (await body.boundingBox())!.y;
+    expect(cardHeight).toBeLessThan(256);
     await content
       .locator(".ui-motion-swap__face:not([aria-hidden])")
       .evaluate((face) => {
         face.append(" This tip has more details to read.".repeat(45));
       });
     await expect(body).toHaveAttribute("data-scroll-needed", "");
+    expect((await body.boundingBox())!.y).toBeCloseTo(bodyTop, 1);
+    const cardBox = (await card.boundingBox())!;
+    const bodyBox = (await body.boundingBox())!;
+    expect(bodyBox.x + bodyBox.width).toBeLessThan(cardBox.x + cardBox.width);
     await swipe(0, -70);
     await expect
       .poll(() => body.evaluate((element) => element.scrollTop))
@@ -277,7 +305,7 @@ test("long body scrolls independently and footer submits the selected body form"
   await expect(panel).toHaveAttribute("id", /tabpanel/);
   expect(await takeTab.getAttribute("aria-controls")).toBe(await panel.getAttribute("id"));
   await page
-    .getByRole("textbox", { name: "LinkedIn job posting URL" })
+    .getByRole("textbox", { name: "Job link or description" })
     .fill("https://www.linkedin.com/jobs/view/123");
   await action.locator(".container__body").evaluate((form) => {
     const content = document.createElement("p");
@@ -301,7 +329,7 @@ test("long body scrolls independently and footer submits the selected body form"
   }));
   expect(after).toEqual(before);
   await page
-    .getByRole("button", { name: "Submit job link", exact: true })
+    .getByRole("button", { name: "Submit job", exact: true })
     .click();
   const processing = page.getByRole("button", { name: "Processing…", exact: true });
   await expect(processing.locator('[aria-label="Loading"]')).toBeVisible();
@@ -414,27 +442,40 @@ test("card headings match and footer controls fill the row", async ({
     });
     expect(fit).toBe(true);
     await page.getByRole("tab", { name: "Take a Job", exact: true }).click();
-    const url = footer.getByRole("textbox", {
-      name: "LinkedIn job posting URL",
+    const input = footer.getByRole("textbox", {
+      name: "Job link or description",
     });
-    await expect(url).toHaveAttribute("type", "url");
-    const linkShell = url.locator("..");
-    const send = linkShell.getByRole("button", { name: "Submit job link" });
+    await expect(input).toHaveJSProperty("tagName", "TEXTAREA");
+    const linkShell = input.locator("..");
+    const send = linkShell.getByRole("button", { name: "Submit job" });
     await expect(send.locator(".ui-glass-button__inset")).toHaveClass(/green-glass/);
-    const inputHeight = (await linkShell.boundingBox())!.height;
-    await url.fill("https://www.linkedin.com/jobs/view/" + "1234567890".repeat(12));
-    expect((await linkShell.boundingBox())!.height).toBe(inputHeight);
-    await url.press("Tab");
+    const compact = (await linkShell.boundingBox())!;
+    const guidance = page.locator(".dashboard-action-guidance");
+    if (width === 1920) await page.emulateMedia({ reducedMotion: "reduce" });
+    await input.fill("Product designer responsible for accessible interfaces.\n".repeat(12));
+    await expect
+      .poll(async () => (await linkShell.boundingBox())!.height)
+      .toBeGreaterThan(compact.height);
+    await expect(guidance).toHaveCSS("opacity", width > 960 ? "0" : "1");
+    const grown = (await linkShell.boundingBox())!;
+    if (width > 960) {
+      expect(grown.y + grown.height).toBeCloseTo(compact.y + compact.height, 0);
+    } else {
+      const paragraph = (await guidance.boundingBox())!;
+      expect(grown.y).toBeGreaterThan(paragraph.y + paragraph.height);
+    }
+    if (width === 1920) await expect(guidance).toHaveCSS("filter", "none");
+    await linkShell.getByRole("button", { name: "Expand job input" }).click();
+    await expect(input).toBeFocused();
+    await linkShell.getByRole("button", { name: "Collapse job input" }).click();
+    await input.fill(" ");
+    await expect(guidance).toHaveCSS("opacity", "1");
+    await input.press("Tab");
     await page.keyboard.press("Shift+Tab");
-    await expect(url).toBeFocused();
-    await expect(url).toHaveCSS("outline-style", "none");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveCSS("outline-style", "none");
     await expect(linkShell).toHaveCSS("outline-style", "solid");
-    await url.fill("not-a-url");
-    await footer.getByRole("button", { name: "Submit job link" }).click();
-    await expect(page.getByRole("button", { name: "Processing…" })).toHaveCount(
-      0,
-    );
-    await expect(url).toBeFocused();
+    await expect(send).toBeDisabled();
   }
 });
 
@@ -553,7 +594,7 @@ test("card headers use 32px controls and full-size decorative emoji", async ({
   }
 });
 
-test("Fluent emoji stays on light glass and respects reduced motion", async ({
+test("message card emoji stays transparent and respects reduced motion", async ({
   page,
 }) => {
   const animations: string[] = [];
@@ -573,13 +614,11 @@ test("Fluent emoji stays on light glass and respects reduced motion", async ({
     .toBe(true);
   expect(animations).toEqual([]);
   const still = await image.getAttribute("src");
-  const paint = await emoji.evaluate(
-    (element) => getComputedStyle(element).backgroundImage,
-  );
+  await expect(emoji).toHaveCSS("background-image", "none");
+  await expect(emoji).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await page.evaluate(() => document.documentElement.classList.add("dark"));
-  await expect(emoji).toHaveCSS("background-image", paint);
-  await expect(emoji).toHaveClass(/glass/);
-  await expect(emoji).not.toHaveClass(/blue-glass/);
+  await expect(emoji).toHaveCSS("background-image", "none");
+  await expect(emoji).not.toHaveClass(/glass/);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect.poll(() => image.getAttribute("src")).not.toBe(still);
   await expect.poll(() => animations.length).toBe(1);
@@ -1005,11 +1044,11 @@ test("action guidance and Start do not depend on pricing or wallet requests", as
   await expect(card).toContainText("Choose the number of jobs you want and hit Start.");
   await expect(card.getByRole("button", { name: "Start", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "Take a Job", exact: true }).click();
-  const link = page.getByRole("textbox", { name: "LinkedIn job posting URL" });
+  const link = page.getByRole("textbox", { name: "Job link or description" });
   await expect(link).toBeEnabled();
   await link.fill("https://www.linkedin.com/jobs/view/123");
-  await expect(card).toContainText("Paste a LinkedIn job link");
-  await expect(card.getByRole("button", { name: "Submit job link", exact: true })).toBeEnabled();
+  await expect(card).toContainText("Paste a job link or description");
+  await expect(card.getByRole("button", { name: "Submit job", exact: true })).toBeEnabled();
   expect(quoteRequests).toBe(0);
 });
 
@@ -1074,10 +1113,14 @@ test("single-job and Take a Job reservations appear only on submission", async (
   await expect(reservation).toHaveCount(0);
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await page.getByRole("tab", { name: "Take a Job", exact: true }).click();
-  await page.getByRole("textbox", { name: "LinkedIn job posting URL" }).fill("https://www.linkedin.com/jobs/view/123");
+  const input = "Product designer\nBuild accessible interfaces.";
+  const job = page.getByRole("textbox", { name: "Job link or description" });
+  await job.fill(input);
   await expect(reservation).toHaveCount(0);
   pending = new Promise<void>(resolve => { release = resolve; });
-  await page.getByRole("button", { name: "Submit job link", exact: true }).click();
+  const submission = page.waitForRequest("**/dashboard/api/jobs/custom/start/");
+  await job.press("Enter");
+  expect((await submission).postDataJSON()).toMatchObject({ input });
   await expect(reservation).toHaveText("$1.00");
   await expect(page.locator(".balance-value")).toHaveText("$24.00");
   release();

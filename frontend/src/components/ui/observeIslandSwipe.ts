@@ -1,13 +1,18 @@
 const intentDistance = 10;
-const selectionDistance = 36;
 const indicatorOffset = "--island-swipe-offset";
+const indicatorWidth = "--island-swipe-width";
 
 export function observeIslandSwipe(
   rail: HTMLElement,
   itemSelector: string,
   selectedSelector: string,
-  mobileOnly = false,
+  {
+    mobileOnly = false,
+    canSwipe,
+  }: { mobileOnly?: boolean; canSwipe?: () => boolean } = {},
 ) {
+  const mobile = matchMedia("(max-width: 960px)");
+  let stops: { item: HTMLElement; offset: number; width: number }[] = [];
   let gesture: {
     id: number;
     x: number;
@@ -20,23 +25,17 @@ export function observeIslandSwipe(
   const reset = () => {
     const pointer = gesture?.id;
     gesture = null;
+    stops = [];
     rail.removeAttribute("data-swiping");
     rail.style.removeProperty(indicatorOffset);
+    rail.style.removeProperty(indicatorWidth);
     if (pointer !== undefined && rail.hasPointerCapture(pointer))
       rail.releasePointerCapture(pointer);
   };
 
-  const adjacentItem = (selected: HTMLElement, dx: number) => {
-    const items = [...rail.querySelectorAll<HTMLElement>(itemSelector)].filter(
-      (item) => !item.matches(':disabled, [aria-disabled="true"]'),
-    );
-    const index = items.indexOf(selected);
-    return index < 0 || !dx ? undefined : items[index + (dx > 0 ? 1 : -1)];
-  };
-
   const down = (event: PointerEvent) => {
     if (event.pointerType !== "touch" || !event.isPrimary) return;
-    if (mobileOnly && !matchMedia("(max-width: 960px)").matches) return;
+    if ((mobileOnly && !mobile.matches) || canSwipe?.() === false) return;
     const selected = rail.querySelector<HTMLElement>(selectedSelector);
     if (selected)
       gesture = {
@@ -47,6 +46,23 @@ export function observeIslandSwipe(
         dragging: false,
         startOffset: 0,
       };
+  };
+
+  const track = (offset: number) => {
+    const first = stops[0];
+    const last = stops.at(-1);
+    if (!first || !last) return;
+    const clamped = Math.max(first.offset, Math.min(last.offset, offset));
+    const rightIndex = stops.findIndex((stop) => stop.offset >= clamped);
+    const right = stops[rightIndex];
+    const left = stops[rightIndex - 1] ?? right;
+    const progress = left === right ? 0 : (clamped - left.offset) / (right.offset - left.offset);
+    rail.style.setProperty(indicatorOffset, `${clamped}px`);
+    rail.style.setProperty(
+      indicatorWidth,
+      `${left.width + (right.width - left.width) * progress}px`,
+    );
+    return clamped;
   };
 
   const move = (event: PointerEvent) => {
@@ -66,29 +82,40 @@ export function observeIslandSwipe(
       if (transform !== "none" && Number.isFinite(settledLeft))
         gesture.startOffset =
           new DOMMatrixReadOnly(transform).m41 - settledLeft;
+      const selectedLeft = gesture.selected.offsetLeft;
+      stops = [...rail.querySelectorAll<HTMLElement>(itemSelector)]
+        .filter((item) => !item.matches(':disabled, [aria-disabled="true"]'))
+        .map((item) => ({
+          item,
+          offset: item.offsetLeft - selectedLeft,
+          width: item.offsetWidth,
+        }))
+        .sort((a, b) => a.offset - b.offset);
       gesture.dragging = true;
       rail.setPointerCapture(event.pointerId);
       rail.setAttribute("data-swiping", "");
     }
-    const limit = gesture.selected.offsetWidth * 0.4;
-    const min = adjacentItem(gesture.selected, -1) ? -limit : 0;
-    const max = adjacentItem(gesture.selected, 1) ? limit : 0;
-    const offset = Math.max(min, Math.min(max, gesture.startOffset + dx));
-    rail.style.setProperty(indicatorOffset, `${offset}px`);
+    track(gesture.startOffset + dx);
   };
 
   const up = (event: PointerEvent) => {
     if (!gesture || event.pointerId !== gesture.id) return;
-    const { dragging, selected, x } = gesture;
+    const { dragging, selected, x, startOffset } = gesture;
     const dx = event.clientX - x;
-    const next =
-      dragging &&
-      Math.abs(dx) >= selectionDistance &&
-      selected.matches(selectedSelector)
-        ? adjacentItem(selected, dx)
-        : undefined;
+    let next: HTMLElement | undefined;
+    if (dragging && selected.matches(selectedSelector)) {
+      const offset = track(startOffset + dx);
+      if (offset !== undefined)
+        next = stops.reduce((best, stop) => {
+          const closer =
+            Math.abs(stop.offset - offset) < Math.abs(best.offset - offset);
+          return closer ? stop : best;
+        }).item;
+      // Commit the final drag position before CSS takes over the settle.
+      getComputedStyle(rail, "::after").getPropertyValue("transform");
+    }
     reset();
-    next?.click();
+    if (next !== selected) next?.click();
   };
 
   const cancel = (event: PointerEvent) => {
@@ -97,6 +124,7 @@ export function observeIslandSwipe(
 
   const listeners = new AbortController();
   const options = { capture: true, signal: listeners.signal };
+  if (mobileOnly) mobile.addEventListener("change", reset, options);
   rail.ownerDocument.addEventListener(
     "pointerdown",
     (event) => {

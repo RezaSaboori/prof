@@ -1,0 +1,58 @@
+.ui-page-load {
+  position: relative;
+}
+
+.ui-page-load:has(> [hidden]) {
+  min-block-size: var(--page-load-height, 100svh);
+}
+
+.ui-page-load__status {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  place-items: center;
+  block-size: var(--page-load-height, 100svh);
+  pointer-events: none;
+}
+
+.ui-page-load__indicator {
+  color: var(--color-gray12);
+}
+
+.ui-page-load__indicator[data-exiting="false"] > :not(.sr-only) {
+  animation: page-load-enter var(--motion-duration-normal)
+    var(--motion-easing-settle) both;
+}
+
+.ui-page-load__indicator[data-exiting="true"] {
+  animation: page-load-exit 160ms var(--motion-easing-easeInOut) both;
+}
+
+.ui-page-load__indicator svg {
+  display: block;
+  inline-size: clamp(11rem, 26vmin, 18rem);
+  block-size: auto;
+}
+
+@keyframes page-load-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+    filter: blur(5px);
+  }
+}
+
+@keyframes page-load-exit {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+    filter: blur(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-page-load__indicator,
+  .ui-page-load__indicator[data-exiting="false"] > :not(.sr-only) {
+    animation: none;
+  }
+}

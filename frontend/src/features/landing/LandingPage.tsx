@@ -4,6 +4,7 @@ import { bootstrap } from "@/lib/bootstrap";
 import { useHero } from "./useHero";
 import { GlassLink } from "@/components/ui/GlassLink";
 import { GlassButton } from "@/components/ui/GlassButton";
+import { usePageRevealed } from "@/components/ui/PageLoad";
 import { LandingCard, LandingCardLabel } from "./LandingCard";
 import "./landing.css";
 import "./hero.css";
@@ -12,9 +13,10 @@ export default function LandingPage() {
   const navigate = useNavigate();
   const { key, state } = useLocation();
   const landingSection = state?.landingSection;
-  useHero(root);
+  const revealed = usePageRevealed();
+  useHero(root, revealed);
   useEffect(() => {
-    if (!landingSection) return;
+    if (!revealed || !landingSection) return;
     const section = document.getElementById(landingSection);
     if (!section || !root.current?.contains(section)) return;
     const header = document.querySelector(".prof-header");
@@ -26,7 +28,7 @@ export default function LandingPage() {
     window.scrollTo({
       top: window.scrollY + section.getBoundingClientRect().top - clearance,
     });
-  }, [key, landingSection]);
+  }, [key, landingSection, revealed]);
   const cta = bootstrap.authenticated ? "/dashboard/" : bootstrap.urls.google;
   return (
     <div ref={root} className="landing-page-body">

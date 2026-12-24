@@ -3,6 +3,7 @@ import { useTab, useTabPanel } from "@react-aria/tabs";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { observeGlassTabIndicator } from "./observeGlassTabIndicator";
+import { observeGlassTabForeground } from "./observeGlassTabForeground";
 import { observeIslandSwipe } from "./observeIslandSwipe";
 import "./GlassTabs.css";
 
@@ -105,7 +106,6 @@ export function GlassTabs({
 }: GlassTabsProps) {
   const railRef = useRef<HTMLElement>(null);
   const swipeEnabled =
-    railKind === "cards" &&
     !props.isVertical &&
     props.placement !== "start" &&
     props.placement !== "end";
@@ -138,12 +138,16 @@ export function GlassTabs({
       revealTab,
       scrollHost,
     );
+    const stopForeground = observeGlassTabForeground(rail);
     const stopSwipe = swipeEnabled
-      ? observeIslandSwipe(rail, '[role="tab"]', selectedSelector)
+      ? observeIslandSwipe(rail, '[role="tab"]', selectedSelector, {
+          canSwipe: () => !scrollHost?.hasAttribute("data-scroll-needed"),
+        })
       : undefined;
     return () => {
       stopSwipe?.();
       stopIndicator();
+      stopForeground();
     };
   }, [railTarget, swipeEnabled]);
 
@@ -153,7 +157,7 @@ export function GlassTabs({
     classNames: {
       base: `ui-glass-tabs ui-tab-rail--${railKind} glass-navigation glass-tab-viewport glass-transparent glass-transparent--scroll custom-scrollbar${swipeEnabled ? " ui-glass-tabs--swipe" : ""}`,
       tabList: `ui-glass-tabs__list glass-tab-rail glass-navigation__indicator${animatePanel ? " ui-glass-tabs__list--animated" : ""}`,
-      tab: "ui-glass-tabs__tab glass-tab-rail__button glass-navigation__item",
+      tab: "ui-glass-tabs__tab glass-tab-rail__button",
       cursor: "ui-glass-tabs__cursor",
       tabContent: "ui-glass-tabs__label",
       panel: `ui-glass-tabs__panel${animatePanel ? " ui-panel-reveal" : ""}`,

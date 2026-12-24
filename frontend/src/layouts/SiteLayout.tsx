@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { HeroUIProvider } from "@heroui/react";
 import { bootstrap } from "@/lib/bootstrap";
 import { NavigationIsland } from "@/components/NavigationIsland";
 import { Icon } from "@/components/icons";
 import { Surface } from "@/components/ui/Surface";
+import { PageLoad } from "@/components/ui/PageLoad";
 import { ToastProvider } from "@/components/ui/motion/ToastProvider";
 import { useToast } from "@/components/ui/motion/useToast";
 import { useNavigationFade } from "@/components/ui/motion/useNavigationFade";
@@ -24,6 +25,13 @@ const landingLinks = [
   { id: "solution", label: "How it works" },
   { id: "pricing", label: "Pricing" },
 ];
+
+function focusSignOutCancel(button: HTMLButtonElement | null) {
+  if (button)
+    requestAnimationFrame(() => {
+      if (button.isConnected) button.focus();
+    });
+}
 
 export function Brand({ textOnly = false }: { textOnly?: boolean }) {
   return (
@@ -50,6 +58,7 @@ function Layout() {
     dashboard = pathname.startsWith("/dashboard/");
   const loginPage = pathname === bootstrap.urls.login;
   const [signInOpen, setSignInOpen] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
   const showSignIn = !bootstrap.authenticated && (loginPage || signInOpen);
   const landingSection = state?.landingSection;
   const header = useRef<HTMLElement>(null);
@@ -106,7 +115,7 @@ function Layout() {
     const titles: Record<string, string> = {
       "/": "Prof - Your Autonomous Career Agent",
       "/dashboard/": "Dashboard – Prof",
-      "/dashboard/infos/": "Information – Prof",
+      "/dashboard/profile/": "Profile – Prof",
       "/dashboard/jobs/": "Jobs – Prof",
       "/auth/login/": "Sign In – Prof",
     };
@@ -119,24 +128,45 @@ function Layout() {
           <div className="prof-sidebar__surface glass-transparent container container_compact_5xl">
             <h2 className="prof-sidebar__title">Navigation</h2>
             <NavigationIsland
-              compact
+              desktop
               activeKey={dashboardTab}
               onSelect={setDashboardTab}
               label="Dashboard navigation"
               items={[
                 { to: "home", label: "Home", icon: "home", end: true },
-                { to: "infos", label: "Info’s", icon: "user" },
+                { to: "jobs", label: "Jobs", icon: "jobs" },
+                { to: "profile", label: "Profile", icon: "user" },
+              ]}
+            />
+            <button
+              type="button"
+              className={`prof-sidebar__action prof-profile${dashboardTab === "profile" ? " blue-glass-transparent" : " glass-transparent"}`}
+              aria-label="Profile"
+              aria-current={dashboardTab === "profile" ? "page" : undefined}
+              onClick={() => setDashboardTab("profile")}
+            >
+              <Icon name="user" />
+            </button>
+            <NavigationIsland
+              activeKey={dashboardTab}
+              onSelect={setDashboardTab}
+              label="Dashboard navigation"
+              items={[
+                { to: "home", label: "Home", icon: "home", end: true },
                 { to: "jobs", label: "Jobs", icon: "jobs" },
               ]}
             />
-            <a
-              className="prof-signout glass-transparent"
-              href={bootstrap.urls.logout}
+            <button
+              type="button"
+              className="prof-sidebar__action prof-signout glass-transparent"
               aria-label="Sign out"
+              aria-haspopup="dialog"
+              onClick={() => setSignOutOpen(true)}
             >
+              <span className="prof-navigation__hover glass" aria-hidden="true" />
               <Icon name="logout" />
               <span>Sign out</span>
-            </a>
+            </button>
           </div>
         </aside>
       ) : (
@@ -145,15 +175,6 @@ function Layout() {
           className={`prof-header ${pathname === "/" && onHero ? "transparent_black_glass" : "glass-transparent"}`}
         >
           <Brand textOnly />
-          <GlassLink
-            href="/"
-            aria-label="Prof home"
-            transparent
-            inverse={onHero}
-            className="ui-glass-button--icon prof-header__mobile-brand"
-          >
-            <img src={profLogo} alt="" />
-          </GlassLink>
           <nav className="prof-header__links" aria-label="Landing page sections">
             {landingLinks.map(({ id, label }) => (
               <Link
@@ -173,31 +194,39 @@ function Layout() {
             <GlassLink
               transparent
               inverse
-              className="prof-header__action"
+              className="prof-header__action prof-header__dashboard"
               href="/dashboard/"
             >
-              Dashboard
+              <Icon name="dashboard" />
+              <span>Dashboard</span>
             </GlassLink>
           ) : (
             <GlassButton
               color="blackTransparent"
-              className="prof-header__action"
+              className="prof-header__action prof-header__signin"
               aria-haspopup="dialog"
               aria-expanded={showSignIn}
               onPress={() => setSignInOpen(true)}
             >
-              Sign In
+              <Icon name="login" />
+              <span>Sign In</span>
             </GlassButton>
           )}
         </header>
       )}
       <main id="main" ref={fade} className="prof-main" tabIndex={-1}>
         {dashboard && bootstrap.authenticated && pathname === "/dashboard/" ? (
-          <Suspense
-            fallback={<div className="page-content">Opening dashboard�</div>}
-          >
-            <DashboardWorkspace activeTab={dashboardTab} onSelectTab={setDashboardTab} />
-          </Suspense>
+          <PageLoad key="dashboard" label="Loading dashboard" waitForData>
+            {(onReady) => (
+              <DashboardWorkspace
+                activeTab={dashboardTab}
+                onSelectTab={setDashboardTab}
+                onReady={onReady}
+              />
+            )}
+          </PageLoad>
+        ) : pathname === "/" || pathname === "/__components/" ? (
+          <PageLoad key={pathname}>{() => <Outlet />}</PageLoad>
         ) : (
           <Outlet />
         )}
@@ -220,6 +249,27 @@ function Layout() {
         </footer>
       )}
       <InitialMessages />
+      <Dialog
+        isOpen={dashboard && signOutOpen}
+        onClose={() => setSignOutOpen(false)}
+        title="Sign out of Prof?"
+        closeButton={false}
+        footer={
+          <>
+            <GlassButton ref={focusSignOutCancel} onPress={() => setSignOutOpen(false)}>
+              Cancel
+            </GlassButton>
+            <GlassButton
+              color="danger"
+              onPress={() => window.location.assign(bootstrap.urls.logout)}
+            >
+              Sign out
+            </GlassButton>
+          </>
+        }
+      >
+        <p>You’ll need to sign in again to access your dashboard.</p>
+      </Dialog>
       <SignInDialog
         isOpen={showSignIn}
         onClose={() => {
