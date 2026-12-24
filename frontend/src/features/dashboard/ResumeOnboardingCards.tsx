@@ -32,7 +32,7 @@ const workflowErrors: Record<string, ResumeIssue> = {
   analysis_failed: {
     title: "Resume analysis failed",
     message:
-      "We couldn’t finish analyzing your resume after three attempts. Select Retry to try again.",
+      "We couldn’t finish analyzing your resume after three attempts. Your draft is saved. Return to it to review or edit your resume.",
   },
   delivery_unknown: {
     title: "Couldn’t confirm the submission",
@@ -98,6 +98,7 @@ export function ResumeOnboardingCards({
   const processing = isResumeProcessing(data);
   const analyzing = processing || resume.sending;
   const failed = data?.phase === "failed";
+  const canRetry = processing || Boolean(data?.retry_id);
   const canCancel = Boolean(data?.submission?.id);
   const statusIssue =
     statusError && (!data || processing)
@@ -169,19 +170,21 @@ export function ResumeOnboardingCards({
         footer={
           recovery && (
             <CardFooter>
-              <GlassButton
-                color="black"
-                isDisabled={resume.busy}
-                onPress={resume.retry}
-              >
-                Retry
-              </GlassButton>
+              {canRetry && (
+                <GlassButton
+                  color="black"
+                  isDisabled={resume.busy}
+                  onPress={resume.retry}
+                >
+                  Retry
+                </GlassButton>
+              )}
               <GlassButton
                 color="neutral"
                 isDisabled={resume.busy || !canCancel}
                 onPress={resume.cancel}
               >
-                Cancel
+                {canRetry ? "Cancel" : "Back to draft"}
               </GlassButton>
             </CardFooter>
           )

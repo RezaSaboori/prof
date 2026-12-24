@@ -256,7 +256,7 @@ test("resume onboarding stages a PDF, survives reload, and unlocks jobs after co
   ).toBeVisible();
 });
 
-test("written resume survives tab switching and a verified failure offers retry", async ({
+test("written resume survives tab switching and stops offering retry after three attempts", async ({
   page,
 }) => {
   test.setTimeout(60_000);
@@ -400,11 +400,11 @@ test("written resume survives tab switching and a verified failure offers retry"
       },
     ]);
   status.phase = "failed";
-  status.error = "analysis_failed";
+  status.error = "send_failed";
   status.retry_id = status.submission!.id;
   await expect(
     page.locator(".dashboard-message").getByRole("alert"),
-  ).toContainText("after three attempts");
+  ).toContainText("Select Retry to send your resume for analysis.");
   const message = page.locator(".dashboard-message");
   await expect(
     message.getByRole("button", { name: "Retry", exact: true }),
@@ -437,9 +437,13 @@ test("written resume survives tab switching and a verified failure offers retry"
     0,
   );
   status.phase = "failed";
-  status.error = "save_failed";
-  status.retry_id = status.submission!.id;
-  await message.getByRole("button", { name: "Cancel", exact: true }).click();
+  status.error = "analysis_failed";
+  status.retry_id = null;
+  await expect(message.getByRole("alert")).toContainText("after three attempts");
+  await expect(message.getByRole("alert")).toContainText("Your draft is saved");
+  await expect(message.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+  await message.getByRole("button", { name: "Back to draft", exact: true }).click();
+  expect(submissions).toHaveLength(2);
   await expect(composer).toHaveJSProperty("readOnly", false);
   expect(cancellations).toHaveLength(1);
   await expect(composer).toHaveValue("Coordinated project delivery.");

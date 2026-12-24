@@ -1,22 +1,20 @@
-# Resume analysis handoff
+# Resume analysis scenarios
 
-Dashboard Home always reads the two Supabase flags. Django saves PDF-converted
-Markdown or typed text to `user_info.original_resume` and sends it as `resume`
-in the existing `Resume_Uploaded` webhook. After n8n accepts the webhook, the
-Django worker waits at least 10 seconds and sets `resume_analysis=true`.
-Info’s shows the actual saved profile. Confirmation still belongs to Django.
+Django saves the resume to `user_info.original_resume` and sends the profile ID,
+`run_id`, and analysis `event_id` to the preprocessing webhook. The webhook
+returns `run_id` and `execution_id`. Django checks the execution and the profile
+write before marking the resume ready for review.
 
-- **In n8n** — Read `resume` and `id`, save the extracted profile, then set
-  `resume_analysis=true` as the final write. When supplied, record the execution
-  ID on the matching `events.event_id` and retain the original webhook input
-  so Django can verify it.
-- **In Prof** — Configure `N8N_RESUME_WORKFLOW_ID` and enable
-  `RESUME_EXECUTION_TRACKING` once those writes are verified. That switches
-  Django from the timer to execution tracking. Then remove the timer and its
-  direct flag write from `services/resume_onboarding.py`. React keeps reading
-  the same status API.
+| Scenario | Django behavior | Dashboard behavior |
+| --- | --- | --- |
+| Analysis is queued or running | Track the current execution under the submitted run. | Show analysis progress. The user can leave and return. |
+| A verified execution ends without results and fewer than three attempts have been used | Queue another attempt after the result grace period. Keep the run ID and create a new analysis event. | Keep showing analysis progress. |
+| Django cannot confirm webhook delivery | Keep checking for the current execution. An ambiguous response never starts a duplicate attempt. | Explain the uncertainty. Retry checks status. |
+| Sending fails with attempts available | Allow a manual Retry for the saved submission. The attempt counter carries forward. | Show the send failure and offer Retry or Cancel. |
+| Three attempts are exhausted | Persist the failure and stop scheduling analysis. The retry endpoint rejects further attempts for that submission. | Explain that analysis failed after three attempts and offer Back to draft. Preserve the resume text or PDF draft. |
+| The user returns to the draft and submits it explicitly | Start a new submission with a fresh attempt budget. | Show analysis progress for the new submission. |
 
-Cancellation retires the Django submission and queues a `resume.analysis.cancelled`
-event, linked to the analysis event when one exists. Django stops polling,
-retrying, and running the temporary timer. A workflow already delivered to n8n
-continues until n8n handles this cancellation event.
+Cancellation retires the active submission and queues a
+`resume.analysis.cancelled` event linked to the analysis event when one exists.
+Django stops polling and retrying. An execution already delivered to n8n can
+continue independently.

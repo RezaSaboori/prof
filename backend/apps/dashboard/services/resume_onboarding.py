@@ -66,10 +66,12 @@ def status(user, run=None, *, profile_flags=None):
             profile_flags = INTAKE_FLAGS
     result = dict(profile_flags)
     submitted = run and run.draft_id and run.phase in (*ACTIVE, 'failed', 'cancelled')
+    exhausted = run and run.phase == 'failed' and run.attempts >= MAX_ATTEMPTS
     result.update(
         phase=run.phase if run else 'idle',
-        error=run.error if run else '',
-        retry_id=str(run.draft_id) if run and run.phase == 'failed' and run.content else None,
+        error='analysis_failed' if exhausted else (run.error if run else ''),
+        retry_id=(str(run.draft_id) if run and run.phase == 'failed' and run.content
+                  and not exhausted else None),
         draft=({'id': str(run.draft_id), 'filename': run.filename, 'size': run.file_size}
                if run and run.source == 'pdf' and (submitted or run.phase == 'draft')
                else None),
@@ -125,6 +127,10 @@ def send_to_gateway(payload):
 
 
 def dispatch_attempt(run, now):
+    event_id = run.analysis_event_id
+    attempt = run.attempts
+    if not event_id and attempt >= MAX_ATTEMPTS:
+        return {'phase': 'failed', 'error': 'analysis_failed', 'next_check_at': None}
     try:
         profile = profile_for(run.user)
         if profile.get('resume_analysis') is True or profile.get('resume_confirmation') is True:
@@ -133,7 +139,6 @@ def dispatch_attempt(run, now):
     except (requests.RequestException, ValueError, KeyError, TypeError):
         return {'phase': 'failed', 'error': 'save_failed', 'next_check_at': None}
     owned = ResumeOnboarding.objects.filter(pk=run.pk, phase='queued', lease_until=run.lease_until)
-    event_id = run.analysis_event_id
     if not event_id:
         with transaction.atomic():
             if run.profile_id is None:
@@ -141,13 +146,13 @@ def dispatch_attempt(run, now):
                                            details={'source': run.source})
                 if not upload_event:
                     return {'next_check_at': now + POLL_DELAY}
-            next_attempt = run.attempts + 1
+            attempt += 1
             event_id = queue_event(run.pk, profile_id, 'resume.analysis', 'queued',
-                                   details={'attempt': next_attempt})
+                                   details={'attempt': attempt})
             if not event_id:
                 transaction.set_rollback(True)
                 return {'next_check_at': now + POLL_DELAY}
-            if not owned.update(profile_id=profile_id, attempts=next_attempt, analysis_event_id=event_id):
+            if not owned.update(profile_id=profile_id, attempts=attempt, analysis_event_id=event_id):
                 transaction.set_rollback(True)
                 return {}
     if settings.RESUME_EXECUTION_TRACKING and not flush_event(event_id):
@@ -156,6 +161,8 @@ def dispatch_attempt(run, now):
         return {}
     payload = {'user_id': profile_id, 'run_id': str(run.pk), 'event_id': str(event_id)}
     phase, error, execution_id = send_to_gateway(payload)
+    if phase == 'failed' and attempt >= MAX_ATTEMPTS:
+        error = 'analysis_failed'
     return {
         'phase': phase, 'error': error, 'analysis_execution_id': execution_id,
         'next_check_at': None if phase == 'failed' else timezone.now() + POLL_DELAY,
@@ -270,9 +277,10 @@ def reconcile_due():
                 claimed.update(**changes, lease_until=None)
 
 
-def enqueue(run):
+def enqueue(run, *, retry=False):
     now = timezone.now()
-    run.attempts = 0
+    if not retry:
+        run.attempts = 0
     run.analysis_event_id = None
     run.analysis_execution_id = ''
     run.terminal_seen_at = None

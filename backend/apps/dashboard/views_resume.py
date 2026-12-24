@@ -130,6 +130,8 @@ def submit(request):
             return JsonResponse(resume.status(request.user, run, profile_flags=profile_flags))
         if profile_flags['resume_analysis'] or profile_flags['resume_confirmation']:
             return JsonResponse(resume.status(request.user, run, profile_flags=profile_flags))
+        if run.phase == 'failed' and run.attempts >= resume.MAX_ATTEMPTS:
+            return error('Resume analysis reached three attempts. Return to your saved draft to continue.', 409)
         source = body.get('source')
         if retry:
             if run.phase != 'failed' or run.draft_id != draft_id or not run.content:
@@ -150,7 +152,7 @@ def submit(request):
             run.draft_id = draft_id
         else:
             return error('Choose a PDF or write your resume before sending.', 400)
-        resume.enqueue(run)
+        resume.enqueue(run, retry=retry)
     return JsonResponse(resume.status(request.user, run, profile_flags=profile_flags), status=202)
 
 

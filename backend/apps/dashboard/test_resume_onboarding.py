@@ -78,12 +78,14 @@ class ResumeOnboardingTests(TestCase):
         submission_id = uuid4()
         run = ResumeOnboarding.objects.create(user=self.user, phase='failed', source='write',
                                                draft_id=submission_id, content='Written draft',
-                                               error='save_failed')
+                                               error='save_failed', attempts=2)
         status = self.client.get('/dashboard/api/resume/')
         self.assertIn('no-store', status.headers['Cache-Control'])
         self.assertEqual(status.json()['submission']['text'], 'Written draft')
         retried = self.post('resume/send/', {'id': str(submission_id), 'retry': True})
         self.assertEqual(retried.status_code, 202)
+        run.refresh_from_db()
+        self.assertEqual(run.attempts, 2)
         new_id = retried.json()['submission']['id']
         self.assertNotEqual(new_id, str(submission_id))
         self.assertEqual(self.post('resume/cancel/', {'id': str(submission_id)}).status_code, 409)
@@ -95,6 +97,27 @@ class ResumeOnboardingTests(TestCase):
         self.assertIsNone(run.next_check_at)
         self.assertEqual(EventDelivery.objects.count(), 1)
         self.assertEqual(EventDelivery.objects.get().payload['status'], 'cancelled')
+
+    @patch.object(resume, 'profile_for', return_value={'id': 4, 'resume_analysis': False})
+    @patch.object(resume, 'send_to_gateway')
+    def test_exhausted_submission_has_no_retry_and_keeps_draft(self, gateway, profile):
+        run = ResumeOnboarding.objects.create(
+            user=self.user, phase='failed', source='write', draft_id=uuid4(), content='Saved resume',
+            attempts=3, error='send_failed',
+        )
+        status = self.client.get('/dashboard/api/resume/').json()
+        self.assertEqual(status['error'], 'analysis_failed')
+        self.assertIsNone(status['retry_id'])
+        self.assertEqual(status['submission']['text'], 'Saved resume')
+        for retry in (True, False):
+            with self.subTest(retry=retry):
+                result = self.post('resume/send/', {'id': str(run.draft_id), 'retry': retry})
+                self.assertEqual(result.status_code, 409)
+                self.assertIn('three attempts', result.json()['error'])
+        resume.reconcile_due()
+        gateway.assert_not_called()
+        self.assertEqual(self.post('resume/cancel/', {'id': str(run.draft_id)}).json()['submission']['text'],
+                         'Saved resume')
 
     @patch.object(resume, 'supabase')
     @patch.object(resume, 'profile_for', return_value={'id': 4, 'resume_analysis': False})
@@ -166,6 +189,8 @@ class ResumeReconciliationTests(TestCase):
             self.run.refresh_from_db()
         self.assertEqual(self.run.phase, 'failed')
         self.assertEqual(self.run.error, 'analysis_failed')
+        self.assertIsNone(self.run.next_check_at)
+        resume.reconcile_due()
         self.assertEqual(gateway.call_count, 3)
         events = list(EventDelivery.objects.values_list('payload', flat=True))
         self.assertEqual([event['event_type'] for event in events].count('resume.upload'), 1)
