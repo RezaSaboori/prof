@@ -11,6 +11,7 @@ from django.utils import timezone
 from apps.core.n8n import cloudflare_headers
 from ..models import ResumeOnboarding
 from .event_log import flush_event, queue_event
+from .execution_binding import acknowledged_execution_id
 from .mentor_tracking import api_get
 from .webhook_dispatch import definitely_not_sent
 
@@ -18,7 +19,6 @@ ACTIVE = ('queued', 'dispatching', 'processing', 'uncertain', 'completing')
 INTAKE_FLAGS = {'resume_analysis': False, 'resume_confirmation': False}
 MAX_ATTEMPTS = 3
 POLL_DELAY = timedelta(seconds=5)
-TEMPORARY_ANALYSIS_DELAY = timedelta(seconds=10)
 TERMINAL_GRACE = timedelta(seconds=15)
 LEASE = timedelta(seconds=90)
 
@@ -94,9 +94,10 @@ def save_original(run, profile):
 
 
 def send_to_gateway(payload):
-    url = settings.N8N_GATEWAY_URL
-    if not url:
-        return 'failed', 'send_failed'
+    url = settings.N8N_PREPROCESSING_URL
+    if not (url and settings.N8N_API_KEY and settings.N8N_RESUME_WORKFLOW_ID
+            and settings.N8N_GATEWAY_SECRET_HEADER_VALUE and settings.RESUME_EXECUTION_TRACKING):
+        return 'failed', 'send_failed', ''
     headers = cloudflare_headers(url)
     secret = settings.N8N_GATEWAY_SECRET_HEADER_VALUE
     if secret:
@@ -105,14 +106,22 @@ def send_to_gateway(payload):
         response = requests.post(url, json=[payload], headers=headers, timeout=(5, 25),
                                  allow_redirects=False)
     except requests.RequestException as exc:
-        return ('failed', 'send_failed') if definitely_not_sent(exc) else (
-            'uncertain', 'delivery_unknown',
+        return ('failed', 'send_failed', '') if definitely_not_sent(exc) else (
+            'uncertain', 'delivery_unknown', '',
         )
     if 200 <= response.status_code < 300:
-        return 'processing', ''
+        try:
+            execution_id = acknowledged_execution_id(
+                response.json(), payload['run_id'], payload['user_id'], settings.N8N_RESUME_WORKFLOW_ID,
+                event_id=payload['event_id'],
+            )
+        except ValueError:
+            execution_id = None
+        if execution_id:
+            return 'processing', '', execution_id
     if response.status_code in (400, 401, 403, 404, 405, 422):
-        return 'failed', 'send_failed'
-    return 'uncertain', 'delivery_unknown'
+        return 'failed', 'send_failed', ''
+    return 'uncertain', 'delivery_unknown', ''
 
 
 def dispatch_attempt(run, now):
@@ -145,16 +154,11 @@ def dispatch_attempt(run, now):
         return {'next_check_at': now + POLL_DELAY}
     if not owned.update(phase='dispatching', next_check_at=now + LEASE, terminal_seen_at=None):
         return {}
-    payload = {'id': str(profile_id), 'route': 'resume', 'input': 'Resume_Uploaded',
-               'resume': run.content}
-    if settings.RESUME_EXECUTION_TRACKING:
-        payload['event_id'] = str(event_id)
-    phase, error = send_to_gateway(payload)
-    delay = (TEMPORARY_ANALYSIS_DELAY if phase == 'processing'
-             and not settings.RESUME_EXECUTION_TRACKING else POLL_DELAY)
+    payload = {'user_id': profile_id, 'run_id': str(run.pk), 'event_id': str(event_id)}
+    phase, error, execution_id = send_to_gateway(payload)
     return {
-        'phase': phase, 'error': error,
-        'next_check_at': None if phase == 'failed' else timezone.now() + delay,
+        'phase': phase, 'error': error, 'analysis_execution_id': execution_id,
+        'next_check_at': None if phase == 'failed' else timezone.now() + POLL_DELAY,
     }
 
 
@@ -162,11 +166,13 @@ def owned_terminal_execution(run):
     if not (settings.RESUME_EXECUTION_TRACKING and settings.N8N_API_KEY
             and settings.N8N_RESUME_WORKFLOW_ID and run.analysis_event_id):
         return False
-    rows = supabase('GET', 'events', params={
-        'event_id': f'eq.{run.analysis_event_id}', 'user_id': f'eq.{run.profile_id}',
-        'select': 'execution_id', 'limit': 2,
-    })
-    execution_id = str(rows[0].get('execution_id', '')) if len(rows) == 1 else ''
+    execution_id = run.analysis_execution_id
+    if not execution_id:
+        rows = supabase('GET', 'events', params={
+            'event_id': f'eq.{run.analysis_event_id}', 'user_id': f'eq.{run.profile_id}',
+            'select': 'execution_id', 'limit': 2,
+        })
+        execution_id = str(rows[0].get('execution_id', '')) if len(rows) == 1 else ''
     if not execution_id.isascii() or not execution_id.isdigit():
         return False
     execution = api_get(f'/executions/{execution_id}', includeData='true')
@@ -184,9 +190,16 @@ def owned_terminal_execution(run):
                 for item in branch or []:
                     body = item.get('json', {}).get('body')
                     if (isinstance(body, list) and len(body) == 1 and isinstance(body[0], dict)
+                            and ('run_id' not in body[0] or str(body[0]['run_id']) == str(run.pk))
                             and str(body[0].get('event_id')) == str(run.analysis_event_id)
-                            and str(body[0].get('id')) == str(run.profile_id)):
-                        return True
+                            and str(body[0].get('user_id', body[0].get('id'))) == str(run.profile_id)):
+                        if execution['status'] == 'success':
+                            for write in data.get('update_user_info', []):
+                                for output in write.get('data', {}).get('main', []):
+                                    if any(str(row.get('json', {}).get('id')) == str(run.profile_id)
+                                           for row in output or []):
+                                        return 'success'
+                        return 'failed'
     return False
 
 
@@ -195,8 +208,8 @@ def check_analysis(run, now):
     profile = profile_for(run.user)
     if profile.get('resume_analysis') is True or profile.get('resume_confirmation') is True:
         return {'phase': 'review', 'next_check_at': None, 'error': '', 'content': ''}
-    if not settings.RESUME_EXECUTION_TRACKING and run.phase in ('processing', 'completing'):
-        # Temporary bridge. Only an acknowledged webhook can reach this branch.
+    terminal = owned_terminal_execution(run)
+    if terminal == 'success':
         if profile.get('id') != run.profile_id:
             return next_check
         # Commit and cancellation serialize here. A cancelled lease cannot write the flag.
@@ -210,7 +223,7 @@ def check_analysis(run, now):
         if len(rows) == 1 and rows[0].get('resume_analysis') is True:
             return {'phase': 'review', 'next_check_at': None, 'error': '', 'content': ''}
         return next_check
-    if not owned_terminal_execution(run):
+    if not terminal:
         if run.phase == 'dispatching':
             return {**next_check, 'phase': 'uncertain', 'error': 'delivery_unknown'}
         return next_check
@@ -220,7 +233,8 @@ def check_analysis(run, now):
         return next_check
     if run.attempts >= MAX_ATTEMPTS:
         return {'phase': 'failed', 'error': 'analysis_failed', 'next_check_at': None}
-    return {'phase': 'queued', 'next_check_at': now, 'error': '', 'analysis_event_id': None}
+    return {'phase': 'queued', 'next_check_at': now, 'error': '', 'analysis_event_id': None,
+            'analysis_execution_id': ''}
 
 
 def reconcile_due():
@@ -242,15 +256,25 @@ def reconcile_due():
         except (requests.RequestException, ValueError, KeyError, TypeError):
             changes = {'next_check_at': timezone.now() + POLL_DELAY}
         finally:
-            ResumeOnboarding.objects.filter(pk=pk, lease_until=lease).update(
-                **changes, lease_until=None,
-            )
+            claimed = ResumeOnboarding.objects.filter(pk=pk, lease_until=lease)
+            execution_id = changes.get('analysis_execution_id')
+            if execution_id:
+                with transaction.atomic():
+                    # The dispatch persisted its event before calling the webhook.
+                    event_id, profile_id = claimed.values_list('analysis_event_id', 'profile_id').first() or (None, None)
+                    if claimed.update(**changes, lease_until=None):
+                        queue_event(pk, profile_id, 'resume.execution.bound', 'succeeded',
+                                    service='n8n', execution_id=execution_id,
+                                    details={'analysis_event_id': str(event_id)})
+            else:
+                claimed.update(**changes, lease_until=None)
 
 
 def enqueue(run):
     now = timezone.now()
     run.attempts = 0
     run.analysis_event_id = None
+    run.analysis_execution_id = ''
     run.terminal_seen_at = None
     run.error = ''
     run.phase = 'queued'
@@ -272,7 +296,7 @@ def cancel_submission(run, submission_id):
     changed = eligible.update(
         phase='cancelled', cancelled_submission_id=submission_id, draft_id=uuid4(),
         lease_until=None, next_check_at=None, terminal_seen_at=None,
-        attempts=0, error='', profile_id=None, analysis_event_id=None,
+        attempts=0, error='', profile_id=None, analysis_event_id=None, analysis_execution_id='',
     )
     if not changed:
         return False

@@ -2,9 +2,48 @@
 from copy import deepcopy
 from uuid import uuid5, NAMESPACE_URL
 
-ACK_BODY = "={{ { success: true, request_id: $json.body[0].request_id, user_id: $json.body[0].user_id, execution_id: String($execution.id), workflow_id: $workflow.id } }}"
+ACK_BODY = "={{ $json.body[0].run_id ? { run_id: $json.body[0].run_id, execution_id: String($execution.id) } : { request_id: $json.body[0].request_id, execution_id: String($execution.id) } }}"
+REQUEST_ACK_BODY = "={{ { request_id: $json.body[0].request_id, execution_id: String($execution.id) } }}"
+LEGACY_ACK_BODY = "={{ { success: true, request_id: $json.body[0].request_id, user_id: $json.body[0].user_id, execution_id: String($execution.id), workflow_id: $workflow.id } }}"
 ID_ONLY_BODY = "={{ { success: true, execution_id: String($execution.id) } }}"
-PREVIOUS_ACK_BODY = ACK_BODY.replace('String($execution.id)', '$execution.id')
+LEGACY_ACK_BODIES = (REQUEST_ACK_BODY, LEGACY_ACK_BODY, LEGACY_ACK_BODY.replace('String($execution.id)', '$execution.id'))
+PREPROCESSING_ACK_BODY = "={{ $('org_resume1').isExecuted && $('org_resume1').first().json.body[0].run_id ? { run_id: $('org_resume1').first().json.body[0].run_id, execution_id: String($execution.id) } : { request_id: $('resolve_user_id').first().json.event_id, execution_id: String($execution.id) } }}"
+PREVIOUS_PREPROCESSING_ACK = "={{ { request_id: $('resolve_user_id').first().json.event_id, execution_id: String($execution.id) } }}"
+LEGACY_PREPROCESSING_ACK = "={{ { success: true, user_id: $('resolve_user_id').first().json.user_id, event_id: $('resolve_user_id').first().json.event_id, execution_id: String($execution.id), workflow_id: String($workflow.id) } }}"
+
+
+def tracked_preprocessing(workflow, route):
+    """Keep preprocessing's response after profile lookup and before extraction."""
+    result = deepcopy(workflow)
+    if not route:
+        raise ValueError('Configure the preprocessing webhook URL first')
+    nodes = {node['name']: node for node in result['nodes']}
+    connections = result['connections']
+    triggers = [
+        node for node in nodes.values() if node['type'] == 'n8n-nodes-base.webhook'
+        and not node.get('disabled') and node['parameters'].get('httpMethod') == 'POST'
+        and node['parameters'].get('path', '').strip('/') == route
+    ]
+    if len(triggers) != 1 or triggers[0]['parameters'].get('responseMode') != 'responseNode':
+        raise ValueError('Expected a single preprocessing webhook in response-node mode')
+    node = triggers[0]
+    if node['name'] != 'org_resume1':
+        raise ValueError('Preprocessing trigger name requires review')
+    for downstream in ('resolve_user_id', 'get_user_info'):
+        outputs = connections.get(node['name'], {}).get('main', [])
+        target = nodes.get(downstream)
+        if (outputs != [[{'node': downstream, 'type': 'main', 'index': 0}]]
+                or not target or target.get('disabled')):
+            raise ValueError('Preprocessing response path requires review')
+        node = target
+    responder = immediate_responder(result, node)
+    parameters = responder['parameters']
+    if parameters.get('responseBody') == PREPROCESSING_ACK_BODY:
+        return result, []
+    if parameters.get('responseBody') not in (PREVIOUS_PREPROCESSING_ACK, LEGACY_PREPROCESSING_ACK):
+        raise ValueError('Unexpected preprocessing acknowledgement body; review required')
+    parameters['responseBody'] = PREPROCESSING_ACK_BODY
+    return result, [responder['name']]
 
 
 def immediate_responder(workflow, trigger):
@@ -39,7 +78,7 @@ def tracked_workflow(workflow):
                 raise ValueError('Existing webhook response needs manual review')
             responder = immediate_responder(result, trigger)
             response = responder['parameters']
-            if response.get('responseBody') in (ID_ONLY_BODY, PREVIOUS_ACK_BODY):
+            if response.get('responseBody') in (ID_ONLY_BODY, *LEGACY_ACK_BODIES):
                 response['responseBody'] = ACK_BODY
                 changed.append(responder['name'])
             elif response.get('responseBody') != ACK_BODY:

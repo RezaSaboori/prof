@@ -19,7 +19,8 @@ class ExecutionBindingTests(TestCase):
                           execution_id='9007199254740993')
 
     def test_binding_and_event_keep_all_three_identifiers(self):
-        self.assertTrue(bind_acknowledgement(self.run, self.reply))
+        ack = {'run_id': str(self.run.pk), 'execution_id': self.reply['execution_id']}
+        self.assertTrue(bind_acknowledgement(self.run, ack))
         self.assertEqual(self.run.execution_id, self.reply['execution_id'])
         event = EventDelivery.objects.get().payload
         self.assertEqual((event['run_id'], event['user_id'], event['execution_id']),
@@ -29,6 +30,8 @@ class ExecutionBindingTests(TestCase):
         for key in ('user_id', 'request_id', 'workflow_id', 'execution_id'):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 bind_acknowledgement(self.run, {**self.reply, key: 'wrong'})
+        with self.assertRaises(ValueError):
+            bind_acknowledgement(self.run, {'run_id': 'another-run', 'execution_id': '42'})
         self.run.refresh_from_db()
         self.assertEqual(self.run.execution_id, '')
 

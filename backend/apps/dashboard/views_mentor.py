@@ -135,13 +135,14 @@ def _start_job(request, custom=False):
     if not webhook_url:
         return error('Job search is unavailable. Please try again later.', 503)
     # Check correlation on the published workflow before reserving any credit.
+    run_id_field = 'run_id'
     if settings.N8N_API_KEY:
         workflow_id = expected_workflow(run)
         try:
             workflow = api_get('/workflows/' + workflow_id)
             if not workflow.get('active'):
                 return error('The job search workflow is unavailable.', 503)
-            validate_dispatch_workflow(workflow, run.mode)
+            run_id_field = validate_dispatch_workflow(workflow, run.mode)
             record_event(run, 'workflow.verify', 'succeeded', service='n8n',
                          details={'workflow_id': workflow_id, 'version_id': workflow['versionId']})
         except (requests.RequestException, ValueError) as exc:
@@ -152,7 +153,7 @@ def _start_job(request, custom=False):
     secret = getattr(settings, f'N8N_GATEWAY_SECRET_HEADER_VALUE_{route}')
     if secret:
         headers[getattr(settings, f'N8N_GATEWAY_SECRET_HEADER_NAME_{route}')] = secret
-    payload = {'user_id': user_id, 'max_jobs': max_jobs, 'request_id': str(run.pk)}
+    payload = {'user_id': user_id, 'max_jobs': max_jobs, run_id_field: str(run.pk)}
     if custom:
         payload.pop('max_jobs')
         payload['input'] = job_input

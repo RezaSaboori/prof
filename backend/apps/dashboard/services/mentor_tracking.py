@@ -75,7 +75,8 @@ def webhook_matches(execution, run):
             for branch in step.get('data', {}).get('main', []):
                 for item in branch or []:
                     body = item.get('json', {}).get('body', [])
-                    if isinstance(body, list) and body and str(body[0].get('request_id')) == str(run.pk):
+                    if (isinstance(body, list) and body and isinstance(body[0], dict)
+                            and str(body[0].get('run_id', body[0].get('request_id'))) == str(run.pk)):
                         return str(body[0].get('user_id')) == str(run.profile_id)
     return False
 

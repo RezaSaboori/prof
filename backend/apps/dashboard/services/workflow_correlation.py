@@ -1,6 +1,6 @@
 """Minimal, idempotent workflow edit: only add request metadata to row creates."""
 from copy import deepcopy
-from .workflow_tracking import ACK_BODY, PREVIOUS_ACK_BODY, immediate_responder
+from .workflow_tracking import ACK_BODY, LEGACY_ACK_BODIES, immediate_responder, tracked_workflow
 
 TABLES = ('jobs_processed','search_history')
 REQUIRED = {
@@ -9,7 +9,24 @@ REQUIRED = {
     'save_custom_linkedin': 'jobs_processed',
     'update_search_history': 'search_history',
 }
-EXPRESSION = "={{ $if($('custom').isExecuted, $('custom').first().json.body[0].request_id, $('search').first().json.body[0].request_id) || null }}"
+LEGACY_EXPRESSION = "={{ $if($('custom').isExecuted, $('custom').first().json.body[0].request_id, $('search').first().json.body[0].request_id) || null }}"
+PREVIOUS_RUN_ID_EXPRESSION = "={{ $if($('custom').isExecuted, $('custom').first().json.body[0].run_id ?? $('custom').first().json.body[0].request_id, $('search').first().json.body[0].run_id ?? $('search').first().json.body[0].request_id) || null }}"
+EXPRESSION = "={{ ($('custom').isExecuted ? ($('custom').first().json.body[0].run_id ?? $('custom').first().json.body[0].request_id) : ($('search').first().json.body[0].run_id ?? $('search').first().json.body[0].request_id)) || null }}"
+
+
+def tracked_job_search(workflow):
+    proposed, tracking_changes = tracked_workflow(workflow)
+    proposed, correlation_changes = correlated_workflow(proposed, upgrade=True)
+    custom_trigger = next((node for node in proposed['nodes'] if node['name'] == 'custom_trigger'), None)
+    if custom_trigger:
+        assignments = custom_trigger['parameters']['assignments']['assignments']
+        for field in assignments:
+            if field.get('name') == 'request_id':
+                if field.get('value') != "={{ $('custom').first().json.body[0].request_id }}":
+                    raise ValueError('Custom trigger correlation requires review')
+                field.update(name='run_id', value="={{ $('custom').first().json.body[0].run_id ?? $('custom').first().json.body[0].request_id }}")
+                correlation_changes.append(custom_trigger['name'])
+    return proposed, tracking_changes + correlation_changes
 
 
 def validate_dispatch_workflow(workflow, route=None):
@@ -38,11 +55,14 @@ def validate_dispatch_workflow(workflow, route=None):
     if trigger['parameters'].get('responseMode') != 'responseNode':
         raise ValueError('The webhook does not use a response node')
     responder = immediate_responder(workflow, trigger)
-    if responder['parameters'].get('responseBody') not in (ACK_BODY, PREVIOUS_ACK_BODY):
+    if responder['parameters'].get('responseBody') not in (ACK_BODY, *LEGACY_ACK_BODIES):
         raise ValueError('The webhook response lacks execution ownership fields')
+    if responder['parameters']['responseBody'] == ACK_BODY and correlated_workflow(workflow, upgrade=True)[1]:
+        raise ValueError('Workflow result writes do not correlate run IDs')
+    return 'run_id' if responder['parameters']['responseBody'] == ACK_BODY else 'request_id'
 
 
-def correlated_workflow(workflow):
+def correlated_workflow(workflow, *, upgrade=False):
     result = deepcopy(workflow)
     changed = []
     creates = {}
@@ -55,8 +75,11 @@ def correlated_workflow(workflow):
         creates[node['name']] = params['tableId']
         fields = params.setdefault('fieldsUi',{}).setdefault('fieldValues',[])
         previous = next((field for field in fields if field.get('fieldId') == 'request_id'),None)
-        if previous and previous.get('fieldValue') != EXPRESSION:
+        if previous and previous.get('fieldValue') not in (EXPRESSION, LEGACY_EXPRESSION, PREVIOUS_RUN_ID_EXPRESSION):
             raise ValueError('Unexpected request correlation; manual review required')
+        if previous and upgrade and previous['fieldValue'] != EXPRESSION:
+            previous['fieldValue'] = EXPRESSION
+            changed.append(node['name'])
         if not previous:
             fields.append({'fieldId':'request_id','fieldValue':EXPRESSION})
             changed.append(node['name'])

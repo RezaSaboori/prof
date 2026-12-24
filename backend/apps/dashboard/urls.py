@@ -8,7 +8,7 @@ from .views_payments import (
     stripe_webhook,
 )
 from .views_webhook import (
-    webhook_resume_uploaded, webhook_information_confirmed,
+    webhook_resume_uploaded,
 )
 
 app_name = 'dashboard'
@@ -41,7 +41,6 @@ urlpatterns = [
     path('api/user-info/save/',     views.api_user_info_save,         name='api_user_info_save'),
 
     path('webhook/resume-uploaded/',     webhook_resume_uploaded,      name='webhook_resume_uploaded'),
-    path('webhook/information-confirmed/', webhook_information_confirmed, name='webhook_information_confirmed'),
 
     path('api/resume/', onboarding, name='resume_onboarding'),
     path('api/resume/draft/', onboarding, {'action': 'draft'}, name='resume_draft'),

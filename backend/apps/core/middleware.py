@@ -42,7 +42,7 @@ class SitePinMiddleware:
 def is_frontend_api(path):
     return (path.startswith('/dashboard/api/') and path != '/dashboard/api/stripe/webhook/'
             or path == '/auth/api/session/'
-            or path in ('/dashboard/webhook/resume-uploaded/', '/dashboard/webhook/information-confirmed/'))
+            or path == '/dashboard/webhook/resume-uploaded/')
 
 
 class FrontendApiMiddleware:

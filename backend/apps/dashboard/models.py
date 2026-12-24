@@ -70,6 +70,7 @@ class ResumeOnboarding(models.Model):
     profile_id = models.BigIntegerField(null=True)
     attempts = models.PositiveSmallIntegerField(default=0)
     analysis_event_id = models.UUIDField(null=True, unique=True)
+    analysis_execution_id = models.CharField(max_length=100, blank=True)
     next_check_at = models.DateTimeField(null=True, db_index=True)
     terminal_seen_at = models.DateTimeField(null=True)
     lease_until = models.DateTimeField(null=True)

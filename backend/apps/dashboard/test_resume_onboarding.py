@@ -40,7 +40,7 @@ class ResumeOnboardingTests(TestCase):
         self.assertEqual(self.client.delete(endpoint + '?id=' + str(uuid4())).status_code, 409)
         self.assertIsNone(self.client.delete(endpoint + '?id=' + draft_id).json()['draft'])
 
-    @patch.object(resume, 'send_to_gateway', return_value=('processing', ''))
+    @patch.object(resume, 'send_to_gateway', return_value=('processing', '', '773'))
     @patch.object(resume, 'supabase')
     def test_dispatch_then_delayed_analysis_updates_the_real_profile(self, supabase, gateway):
         profile = {'id': 4, 'resume_analysis': False, 'resume_confirmation': False}
@@ -61,13 +61,14 @@ class ResumeOnboardingTests(TestCase):
         run.refresh_from_db()
         self.assertEqual(self.post('resume/send/', body).json()['phase'], 'processing')
         self.assertEqual(ResumeOnboarding.objects.get().next_check_at, run.next_check_at)
-        gateway.assert_called_once_with({'id': '4', 'route': 'resume', 'input': 'Resume_Uploaded',
-                                         'resume': body['text']})
+        gateway.assert_called_once_with({'user_id': 4, 'run_id': str(run.pk),
+                                         'event_id': str(run.analysis_event_id)})
         self.assertEqual(profile['original_resume'], body['text'])
         resume.reconcile_due()
         self.assertFalse(self.client.get(endpoint).json()['resume_analysis'])
         ResumeOnboarding.objects.filter(pk=run.pk).update(next_check_at=timezone.now() - timedelta(seconds=1))
-        resume.reconcile_due()
+        with patch.object(resume, 'owned_terminal_execution', return_value='success'):
+            resume.reconcile_due()
         self.assertTrue(self.client.get(endpoint).json()['resume_analysis'])
         self.assertFalse(profile['resume_confirmation'])
         gateway.assert_called_once()
@@ -110,7 +111,8 @@ class ResumeOnboardingTests(TestCase):
         self.assertEqual(cancelled.json()['draft']['filename'], 'resume.pdf')
         self.assertNotEqual(cancelled.json()['draft']['id'], str(draft_id))
         self.assertEqual(EventDelivery.objects.get().payload['details']['analysis_event_id'], str(event_id))
-        self.assertEqual(resume.check_analysis(run, timezone.now()), {})
+        with patch.object(resume, 'owned_terminal_execution', return_value='success'):
+            self.assertEqual(resume.check_analysis(run, timezone.now()), {})
         resume.reconcile_due()
         supabase.assert_not_called()
 
@@ -143,17 +145,17 @@ class ResumeReconciliationTests(TestCase):
                                                     source='write', draft_id=uuid4())
         resume.enqueue(self.run)
 
-    @patch.object(resume, 'send_to_gateway', return_value=('processing', ''))
+    @patch.object(resume, 'send_to_gateway', return_value=('processing', '', '773'))
     @patch.object(resume, 'supabase')
     def test_queues_events_and_bounds_retries_after_owned_terminal_execution(self, supabase, gateway, deliver):
         supabase.return_value = [{'id': 321, 'resume_analysis': False, 'resume_confirmation': False}]
+        gateway.side_effect = [('processing', '', execution_id) for execution_id in ('773', '774', '775')]
         for number in range(1, 4):
             resume.reconcile_due()
             self.run.refresh_from_db()
             self.assertEqual(self.run.attempts, number)
             payload = gateway.call_args.args[0]
-            self.assertEqual(payload, {'id': '321', 'route': 'resume', 'input': 'Resume_Uploaded',
-                                       'resume': '# Private resume',
+            self.assertEqual(payload, {'user_id': 321, 'run_id': str(self.run.pk),
                                        'event_id': str(self.run.analysis_event_id)})
             deliver.assert_called_with(self.run.analysis_event_id)
             with patch.object(resume, 'owned_terminal_execution', return_value=True):
@@ -168,6 +170,11 @@ class ResumeReconciliationTests(TestCase):
         events = list(EventDelivery.objects.values_list('payload', flat=True))
         self.assertEqual([event['event_type'] for event in events].count('resume.upload'), 1)
         self.assertEqual([event['event_type'] for event in events].count('resume.analysis'), 3)
+        bindings = [event for event in events if event['event_type'] == 'resume.execution.bound']
+        self.assertEqual(len(bindings), 3)
+        self.assertEqual({event['run_id'] for event in bindings}, {str(self.run.pk)})
+        self.assertEqual({event['execution_id'] for event in bindings}, {'773', '774', '775'})
+        self.assertEqual(len({event['details']['analysis_event_id'] for event in bindings}), 3)
         self.assertNotIn(self.run.content, str(events))
 
     @patch.object(resume, 'api_get')
@@ -185,11 +192,15 @@ class ResumeReconciliationTests(TestCase):
         }
         self.assertFalse(resume.owned_terminal_execution(self.run))
         body[0]['id'] = '321'
-        self.assertTrue(resume.owned_terminal_execution(self.run))
+        self.assertEqual(resume.owned_terminal_execution(self.run), 'failed')
+        api.return_value['data']['resultData']['runData']['update_user_info'] = [
+            {'data': {'main': [[{'json': {'id': 321}}]]}},
+        ]
+        self.assertEqual(resume.owned_terminal_execution(self.run), 'success')
         api.return_value['status'] = 'running'
         self.assertFalse(resume.owned_terminal_execution(self.run))
 
-    @patch.object(resume, 'send_to_gateway', return_value=('uncertain', 'delivery_unknown'))
+    @patch.object(resume, 'send_to_gateway', return_value=('uncertain', 'delivery_unknown', ''))
     @patch.object(resume, 'supabase', return_value=[{'id': 321, 'resume_analysis': False}])
     def test_ambiguous_delivery_is_not_replayed(self, supabase, gateway, deliver):
         resume.reconcile_due()
@@ -199,7 +210,7 @@ class ResumeReconciliationTests(TestCase):
         resume.reconcile_due()
         gateway.assert_called_once()
 
-    @patch.object(resume, 'send_to_gateway', return_value=('processing', ''))
+    @patch.object(resume, 'send_to_gateway', return_value=('processing', '', '773'))
     @patch.object(resume, 'supabase', return_value=[{'id': 321, 'resume_analysis': False}])
     def test_event_delivery_recovers_before_dispatch_without_creating_a_second_event(self, supabase, gateway, deliver):
         deliver.side_effect = [False, True]
@@ -215,6 +226,28 @@ class ResumeReconciliationTests(TestCase):
         self.assertEqual(self.run.attempts, 1)
         self.assertEqual(self.run.phase, 'processing')
         gateway.assert_called_once()
+
+
+class PreprocessingResponseTests(TestCase):
+    @override_settings(N8N_PREPROCESSING_URL='https://workflow.invalid/preprocessing',
+                       N8N_API_KEY='fixture', N8N_RESUME_WORKFLOW_ID='preprocessing',
+                       N8N_GATEWAY_SECRET_HEADER_VALUE='fixture', RESUME_EXECUTION_TRACKING=True)
+    @patch.object(resume.requests, 'post')
+    def test_requires_ack_for_the_submitted_user_and_event(self, post):
+        payload = {'user_id': 321, 'run_id': str(uuid4()), 'event_id': str(uuid4())}
+        ack = dict(payload, success=True, execution_id='773', workflow_id='preprocessing')
+        post.return_value = Mock(status_code=202)
+        post.return_value.json.return_value = ack
+        self.assertEqual(resume.send_to_gateway(payload), ('processing', '', '773'))
+        self.assertEqual(post.call_args.kwargs['json'], [payload])
+        post.return_value.json.return_value = {'request_id': payload['event_id'], 'execution_id': '773'}
+        self.assertEqual(resume.send_to_gateway(payload), ('processing', '', '773'))
+        post.return_value.json.return_value = {'run_id': payload['run_id'], 'execution_id': '773'}
+        self.assertEqual(resume.send_to_gateway(payload), ('processing', '', '773'))
+        post.return_value.json.return_value = {'run_id': str(uuid4()), 'execution_id': '773'}
+        self.assertEqual(resume.send_to_gateway(payload), ('uncertain', 'delivery_unknown', ''))
+        post.return_value.json.return_value = dict(ack, user_id=322)
+        self.assertEqual(resume.send_to_gateway(payload), ('uncertain', 'delivery_unknown', ''))
 
 
 class ResumeConfirmationTests(TestCase):

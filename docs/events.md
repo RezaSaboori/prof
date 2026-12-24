@@ -150,7 +150,12 @@ late-result billing consequences and persistent-volume requirements.
 
 ## Immediate execution ownership acknowledgement
 
-The backend accepts an authenticated webhook response containing `request_id`, `user_id`, `workflow_id`, and `execution_id`. It compares the first three identifiers with the durable server-owned request and the configured workflow before binding the execution. A request cannot switch executions, and the database prevents one execution from belonging to multiple requests. A successful binding emits `execution.bound` with the request, profile, workflow and execution identifiers; browser-provided user or execution identifiers are never used for this association.
+The webhook response echoes `run_id` alongside `execution_id`. Django compares
+the echoed ID with the server-owned run before binding the execution. For job
+requests, a successful binding emits `execution.bound`. Preprocessing keeps
+the same `run_id` on retries and emits a new `resume.execution.bound` for each
+acknowledged execution. Its `details.analysis_event_id` identifies the queued
+analysis event associated with that dispatch.
 
 `python manage.py configure_workflow_tracking` reviews an early Respond to Webhook node for the Search and Custom entry points. `--apply` saves a private backup, refuses unpublished/concurrent edits, saves and reads back the proposed graph, then publishes the verified version. It forwards the original input to the existing branches and enables progress saving for fallback correlation. The command does not execute job processing. This patch is prepared locally; publishing it to n8n is a separate deployment action.
 

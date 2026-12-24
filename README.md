@@ -101,8 +101,15 @@ and now writes the same ledger. All wallet tables and RPCs are service-role only
 
 From `backend/`, review `python manage.py configure_workflow_tracking` and
 `python manage.py configure_workflow_billing`. For an approved deployment, apply
-the commands in that order using `--apply`. Tracking updates the existing
-Respond to Webhook nodes to return the request, user, workflow and execution IDs.
+the commands in that order using `--apply`. Deploy the Django code that accepts
+both acknowledgement formats before applying tracking changes in n8n. The
+updated response returns `run_id` and `execution_id` for requests that send
+`run_id`. Use
+`configure_workflow_tracking --auto-search` for `/mentor` and
+`configure_workflow_tracking --preprocessing` for resume preprocessing.
+Preprocessing keeps the same `run_id` across retries. Each dispatch has its
+own analysis `event_id`, which Django links to the returned execution in the
+event log.
 Billing adds request correlation to the four result/history create nodes. The
 commands back up the workflow under ignored `.codex/`, read changes back, and
 publish without executing a job. Run `python manage.py check_n8n` to verify the
