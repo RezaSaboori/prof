@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import type { ContainerVariant } from "./containerVariant";
 import { Surface, type SurfaceMaterial } from "./Surface";
 import "./GlassButton.css";
@@ -9,6 +9,7 @@ interface GlassCardProps {
   footer?: ReactNode;
   variant?: ContainerVariant;
   className?: string;
+  bodyProps?: ComponentPropsWithRef<"div">;
   material?: SurfaceMaterial;
 }
 
@@ -19,6 +20,7 @@ export function GlassCard({
   variant = "container_standard_6xl",
   material,
   className = "",
+  bodyProps,
 }: GlassCardProps) {
   return (
     <Surface
@@ -30,7 +32,14 @@ export function GlassCard({
       {heading != null && (
         <header className="container__header">{heading}</header>
       )}
-      {children != null && <div className="container__body">{children}</div>}
+      {children != null && (
+        <div
+          {...bodyProps}
+          className={bodyProps?.className ? `container__body ${bodyProps.className}` : "container__body"}
+        >
+          {children}
+        </div>
+      )}
       {footer != null && (
         <footer className="container__footer ui-button-row">{footer}</footer>
       )}

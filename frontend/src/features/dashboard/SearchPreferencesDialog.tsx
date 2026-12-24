@@ -139,7 +139,6 @@ export function SearchPreferencesDialog({
                     aria-describedby={descriptionId}
                     placeholder={placeholder}
                     addLabel={addLabel}
-                    expandable
                     disabled={busy || !loaded}
                     value={value[key]}
                     onChange={(tags) => setTags(key, tags)}

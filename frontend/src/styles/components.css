@@ -89,17 +89,6 @@ svg {
 .ui-status--error {
   color: var(--color-error);
 }
-.ui-tags {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-  min-inline-size: 0;
-}
-.ui-tags__list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-xs);
-}
 .ui-stepper {
   display: flex;
   align-items: center;

@@ -75,13 +75,11 @@
     --dashboard-small-card-heading: calc(
       var(--font-size-xl) * var(--line-height-normal)
     );
-    gap: var(--spacing-sm);
-    block-size: max(
-      var(--card-grid-cell-size),
-      calc(
-        2 * (var(--container-padding) + var(--spacing-sm)) +
-        var(--dashboard-small-card-heading) + var(--control-height) + 3lh
-      )
+    gap: var(--container-padding);
+    block-size: var(--card-grid-cell-size);
+    min-block-size: calc(
+      4 * var(--container-padding) +
+      var(--dashboard-small-card-heading) + var(--control-height) + 3lh
     );
   }
   .dashboard-grid[data-mobile-grow-rows="true"]
@@ -357,7 +355,6 @@
 .dashboard-preferences-dialog .dashboard-preference-grid
   > .ui-grid-card > .container__body.custom-scrollbar {
   --container-scroll-clearance: var(--spacing-2xl);
-  --container-scroll-block-gap: var(--spacing-sm);
   --container-scroll-content-limit: min(17rem, 55dvh);
   gap: var(--spacing-md);
   overflow: auto;

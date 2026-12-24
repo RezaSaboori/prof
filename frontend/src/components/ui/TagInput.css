@@ -1,8 +1,25 @@
+.ui-tags {
+  --tag-chip-gap: var(--spacing-xs);
+  --tag-input-gap: calc(2 * var(--tag-chip-gap));
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.ui-tags > .ui-tags__list + .ui-input-shell {
+  margin-block-start: var(--tag-input-gap);
+}
+
 /* glass-layout-clip: Keep saved tags in their own padded scrollport so drafts and remove controls are reachable. */
 .ui-tags--expandable .ui-tags__list {
   --container-scroll-clearance: var(--spacing-md);
-  --container-scroll-block-gap: var(--spacing-sm);
+  --container-scroll-block-gap: var(--tag-input-gap);
+  /* Keep the scrollport clear of the space reserved above the input. */
+  --container-scroll-block-end-gap: 0px;
   --container-scroll-content-limit: 5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tag-chip-gap);
   align-content: flex-start;
   overflow: auto;
   scrollbar-gutter: stable;
@@ -16,6 +33,11 @@
 }
 
 .ui-tags__chip > .ui-glass-button__inset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-self: stretch;
+  flex: 1 1 auto;
+  align-content: center;
   align-items: flex-start;
   border-radius: inherit;
   text-align: start;

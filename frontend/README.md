@@ -75,6 +75,8 @@ Django reads `frontend/dist/.vite/manifest.json`; WhiteNoise serves built assets
 
 Use existing NCIBB tokens and variants. Footer/primary shells use standard 6xl; dashboard grid cards currently use compact 4xl; profile sections use standard 5xl; large dialogs use compact 5xl. Compute nested corners from painted insets. Geometry does not silently shrink at mobile breakpoints. Keep one measured selection indicator and stable links/inputs across state changes. Reduced motion preserves feedback without spatial travel.
 
+Choose the baseline inner container size from the parent radius minus the effective painted inset, clamped at zero. When the parent has both a header and a footer, inner containers in its body may use up to two size classes above that baseline. For a standard 5xl parent, subtract the 28px inset from the 48px radius to get the xl baseline. The allowance reaches 3xl, as used by the compact record cards in Education, Certifications, and Experience. Use the selected variant's shared radius and padding.
+
 The hero is Prof's original shader/composition with a per-mount lifecycle. Its canvas, listeners, timers, frames, and WebGL context are cleaned up. Preserve its design-canvas measurements separately from ordinary UI spacing.
 
 The UI foundation was adapted from RezaSaboori/NCIBB_website revision `6e558295112c2d63f4f87efcf00e9380d751697f` and the user-supplied migration bundle. Its old Persian defaults have been adapted for Prof; the backend and authentication were not copied.

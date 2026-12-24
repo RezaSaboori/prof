@@ -10,7 +10,95 @@ from .models import MentorRun
 from django.contrib.auth import get_user_model
 from django.conf import settings
 from .services.mentor_tracking import reconcile
-from .views import api_user_info_get
+from .views import api_user_info_get, api_user_info_personal_get, api_user_info_save
+
+
+@override_settings(SUPABASE_URL='https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY='test-key')
+class PersonalProfileTests(SimpleTestCase):
+    @patch('apps.dashboard.views._session')
+    def test_education_save_uses_authenticated_profile_and_preserves_tag_arrays(self, session):
+        session.get.return_value.json.return_value = [{'id': 42}]
+        session.post.return_value.json.return_value = [
+            {'id': 9, 'start_year': '2020', 'honors': '["Dean’s List"]'},
+        ]
+        request = RequestFactory().post(
+            '/dashboard/api/user-info/save/',
+            {'email': 'untrusted@example.com',
+             'education_records': [{'id': 9, 'honors': ['Dean’s List'], 'activities': ['Journal Club']}],
+             'removed_education_ids': [8]},
+            content_type='application/json',
+        )
+        request.user = SimpleNamespace(is_authenticated=True, email='member@example.com')
+
+        response = api_user_info_save(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.content)['education'][0]['honors'], ['Dean’s List'])
+        self.assertTrue(session.post.call_args.args[0].endswith('/rpc/save_profile_education'))
+        self.assertEqual(session.post.call_args.kwargs['json'], {
+            'profile_email': request.user.email,
+            'education_records': [{'id': 9, 'honors': '["Dean’s List"]', 'activities': ['Journal Club']}],
+            'removed_ids': [8],
+        })
+
+    @patch('apps.dashboard.views._session.get')
+    def test_profile_reads_owned_education_and_sorts_missing_years_by_id(self, get):
+        get.return_value.json.side_effect = [
+            [{'id': 42, 'education': '[{"degree":"Legacy"}]'}],
+            [
+                {'id': 1, 'start_year': None},
+                {'id': 2, 'start_year': '2020'},
+                {'id': 4, 'start_year': None},
+                {'id': 5, 'start_year': '2012'},
+                {'id': 6, 'start_year': '2020'},
+            ],
+        ]
+        request = RequestFactory().get('/dashboard/api/user-info/')
+        request.user = SimpleNamespace(is_authenticated=True, email='member@example.com')
+
+        response = api_user_info_get(request)
+
+        self.assertEqual(response.status_code, 200)
+        profile = json.loads(response.content)
+        self.assertTrue(profile['education_from_table'])
+        self.assertEqual([row['id'] for row in profile['education']], [5, 2, 6, 1, 4])
+        self.assertTrue(get.call_args.args[0].endswith('/user_educations'))
+        self.assertEqual(get.call_args.kwargs['params']['user_id'], 'eq.42')
+
+    @patch('apps.dashboard.views._session')
+    def test_both_profile_reads_and_save_use_the_personal_columns(self, session):
+        user = SimpleNamespace(is_authenticated=True, email='member@example.com')
+        row = {
+            'name': 'Jane Doe', 'email': user.email, 'subheader3': '+1 555 0100',
+            'subheader2': 'https://linkedin.com/in/jane', 'subheader4': 'San Francisco',
+        }
+        session.get.return_value.json.side_effect = [
+            [row],
+            [{**row, 'phone': 'old', 'linkedin': 'old', 'location': 'old'}],
+            [row],
+        ]
+        request = RequestFactory().get('/dashboard/api/user-info/personal/')
+        request.user = user
+        expected = {
+            'name': 'Jane Doe', 'email': user.email, 'phone': '+1 555 0100',
+            'linkedin': 'https://linkedin.com/in/jane', 'location': 'San Francisco',
+        }
+
+        self.assertEqual(json.loads(api_user_info_personal_get(request).content), expected)
+        self.assertEqual(session.get.call_args.kwargs['params']['select'],
+                         'name,subheader3,email,subheader2,subheader4')
+        full_profile = json.loads(api_user_info_get(request).content)
+        self.assertEqual({field: full_profile[field] for field in expected}, expected)
+
+        request = RequestFactory().post(
+            '/dashboard/api/user-info/save/', {**expected, 'email': 'other@example.com'},
+            content_type='application/json',
+        )
+        request.user = user
+        self.assertEqual(api_user_info_save(request).status_code, 200)
+        self.assertEqual(session.patch.call_args.kwargs['params'], {'email': f'eq.{user.email}'})
+        self.assertEqual(session.patch.call_args.kwargs['json'],
+                         {column: value for column, value in row.items() if column != 'email'})
 
 
 @override_settings(SUPABASE_URL='https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY='test-key')

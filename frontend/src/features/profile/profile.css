@@ -1,19 +1,60 @@
 .profile-form > fieldset {
+  --profile-section-gap: var(--spacing-xl);
+  --profile-section-limit: calc(100vh - 2 * var(--profile-section-gap));
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-xl);
+  gap: var(--profile-section-gap);
   border: none;
   padding: 0;
   margin: 0;
   min-inline-size: 0;
 }
+.profile-section {
+  max-block-size: var(--profile-section-limit);
+}
+.profile-section > .profile-scroll-body {
+  --profile-record-limit: calc(
+    var(--profile-section-limit) - var(--profile-section-slot-height, 0px) -
+      4 * var(--container-padding)
+  );
+}
+.profile-record {
+  max-block-size: var(--profile-record-limit);
+}
+.profile-record > .container__footer > button {
+  color: var(--color-gray1);
+}
+/* glass-layout-clip: Scroll fields and record stacks while the padded viewport clears focus rings and keeps action slots available. */
+.profile-scroll-body {
+  --container-scroll-clearance: var(--spacing-md);
+  min-block-size: 0;
+  overflow: auto;
+}
+.profile-scroll-body::-webkit-scrollbar-track:vertical {
+  margin-block: var(--container-radius);
+}
+.profile-scroll-body > *,
+.profile-section > .container__footer,
+.profile-record > .container__footer {
+  flex: none;
+}
+.profile-section--skills .profile-scroll-body > .ui-tags {
+  --tag-input-gap: var(--container-padding);
+  flex: 0 1 auto;
+  min-block-size: 0;
+}
+.profile-section--skills .ui-tags__list {
+  --container-scroll-block-gap: 0px;
+  max-block-size: none;
+  min-block-size: 0;
+}
+.profile-section--skills .ui-tags > .ui-input-shell {
+  flex: none;
+}
 .profile-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--spacing-md);
-}
-.profile-record {
-  --container-radius: max(0px, calc(var(--border-radius-8xl) - 28px));
 }
 .profile-upload-grid {
   display: grid;
@@ -21,6 +62,15 @@
   gap: var(--spacing-lg);
 }
 @media (max-width: 960px) {
+  .profile-record > .container__footer > button {
+    inline-size: 100%;
+  }
+  .profile-form > fieldset {
+    --profile-section-limit: calc(
+      100vh - 2 * var(--profile-section-gap) - var(--navigation-island-height) -
+        2 * var(--navigation-island-bottom-inset)
+    );
+  }
   .profile-fields,
   .profile-upload-grid {
     grid-template-columns: minmax(0, 1fr);

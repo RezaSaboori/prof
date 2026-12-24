@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage, post } from "@/lib/api";
-import { emptyProfile, type Profile } from "./types";
+import { emptyProfile, type Education, type Profile } from "./types";
 import {
   isResumeProcessing,
   type ResumeOnboarding,
@@ -93,11 +93,30 @@ export function useProfile(resume: ResumeOnboarding) {
     setError("");
     setNotice("");
     try {
-      await post(
+      const { education_from_table, education, ...fields } = value;
+      const educationChanged = JSON.stringify(education) !== JSON.stringify(saved.education);
+      const currentIds = new Set(education.map(({ id }) => id));
+      const removedIds = education_from_table
+        ? saved.education.flatMap(({ id }) => id != null && !currentIds.has(id) ? [id] : [])
+        : [];
+      const payload = educationChanged
+        ? {
+            ...fields,
+            education_records: education_from_table
+              ? education
+              : education.map((record) => ({ ...record, id: undefined })),
+            removed_education_ids: removedIds,
+          }
+        : fields;
+      const response = await post<{ education?: Education[] }>(
         "/dashboard/api/user-info/save/",
-        needsConfirmation ? { ...value, confirm_resume: true } : value,
+        needsConfirmation ? { ...payload, confirm_resume: true } : payload,
       );
-      setSaved(value);
+      const updated = response.education
+        ? { ...value, education: response.education, education_from_table: true }
+        : value;
+      setValue(updated);
+      setSaved(updated);
       setNotice(
         needsConfirmation
           ? "Your information is confirmed."

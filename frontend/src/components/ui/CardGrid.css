@@ -37,7 +37,6 @@
 /* glass-layout-clip: Oversized bodies scroll with room for focus rings and glass shadows. */
 .ui-grid-card > .container__body[data-scroll-needed] {
   --container-scroll-clearance: var(--spacing-2xl);
-  --container-scroll-block-gap: var(--spacing-md);
   overflow: auto;
 }
 

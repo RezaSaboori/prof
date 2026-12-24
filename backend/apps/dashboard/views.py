@@ -70,6 +70,33 @@ def profile(request):
     return frontend_response(request, page='profile')
 
 
+PROFILE_PERSONAL_COLUMNS = {
+    'name': 'name',
+    'phone': 'subheader3',
+    'email': 'email',
+    'linkedin': 'subheader2',
+    'location': 'subheader4',
+}
+
+
+def _profile_education(records):
+    def order(record):
+        try:
+            year = int(record['start_year'])
+        except (TypeError, ValueError):
+            return (True, 0, record['id'])
+        return (False, year, record['id'])
+
+    for record in records:
+        honors = record.get('honors')
+        try:
+            tags = json.loads(honors) if honors else []
+        except ValueError:
+            tags = None
+        record['honors'] = tags if isinstance(tags, list) else [honors]
+    return sorted(records, key=order)
+
+
 @login_required
 @require_http_methods(['GET'])
 def api_user_info_get(request):
@@ -115,6 +142,23 @@ def api_user_info_get(request):
         # Rename 'experiences' → 'experience' to match what the JS expects
         if not preferences_only:
             row['experience'] = row.pop('experiences', [])
+            row.update({field: row.get(column) for field, column in PROFILE_PERSONAL_COLUMNS.items()})
+            if row.get('id') is not None:
+                education_response = _session.get(
+                    f'{settings.SUPABASE_URL}/rest/v1/user_educations',
+                    params={
+                        'user_id': f"eq.{row['id']}",
+                        'select': 'id,degree,major,institution,start_year,end_year,graduated,gpa,honors,activities',
+                        'order': 'id.asc',
+                    },
+                    headers=_supabase_headers(),
+                    timeout=(5, 15),
+                )
+                education_response.raise_for_status()
+                education_records = education_response.json()
+                if education_records:
+                    row['education'] = _profile_education(education_records)
+                    row['education_from_table'] = True
 
         return JsonResponse(row, safe=False)
 
@@ -152,21 +196,19 @@ def api_user_info_personal_get(request):
     └─────────────────────────────────────────────────────────────────┘
 
     To extend: if you add a new scalar column to the user_info table,
-    add its name to the SELECT_COLS tuple below.
+    add its mapping to PROFILE_PERSONAL_COLUMNS.
     If you add a new JSON/array column, it belongs in api_user_info_get.
     """
     # Only these lightweight scalar columns are fetched.
     # PostgREST's ?select= param tells Supabase to project on the DB side —
     # the large jsonb columns are never read from disk or sent over the wire.
-    SELECT_COLS = ('name', 'phone', 'linkedin', 'website', 'location', 'email')
-
     email = request.user.email
     try:
         resp = _session.get(
             f'{settings.SUPABASE_URL}/rest/v1/user_info',
             params={
                 'email':  f'eq.{email}',
-                'select': ','.join(SELECT_COLS),
+                'select': ','.join(PROFILE_PERSONAL_COLUMNS.values()),
                 'limit':  1,
             },
             headers=_supabase_headers(),
@@ -179,7 +221,9 @@ def api_user_info_personal_get(request):
                 status=502,
             )
         rows = resp.json()
-        return JsonResponse(rows[0] if rows else {}, safe=False)
+        return JsonResponse({
+            field: rows[0].get(column) for field, column in PROFILE_PERSONAL_COLUMNS.items()
+        } if rows else {})
 
     except requests.exceptions.Timeout:
         logger.error('Supabase personal GET timed out for %s', email)
@@ -217,6 +261,24 @@ def api_user_info_save(request):
         return JsonResponse({'error': 'Invalid profile data.'}, status=400)
 
     email = request.user.email
+    education_records = body.get('education_records')
+    removed_ids = body.get('removed_education_ids', [])
+    if education_records is not None:
+        if (
+            not isinstance(education_records, list)
+            or not all(isinstance(record, dict) for record in education_records)
+            or not isinstance(removed_ids, list)
+            or not all(type(record_id) is int for record_id in removed_ids)
+        ):
+            return JsonResponse({'error': 'Invalid education records.'}, status=400)
+        education_records = [
+            {
+                **record,
+                'honors': json.dumps(record['honors'], ensure_ascii=False)
+                if isinstance(record.get('honors'), list) else record.get('honors'),
+            }
+            for record in education_records
+        ]
 
     JSON_COLUMNS_MAP = {
         # body key        : supabase column
@@ -232,11 +294,7 @@ def api_user_info_save(request):
     }
 
     SCALAR_COLUMNS_MAP = {
-        'name':     'name',
-        'phone':    'phone',
-        'linkedin': 'linkedin',
-        'website':  'website',
-        'location': 'location',
+        field: column for field, column in PROFILE_PERSONAL_COLUMNS.items() if field != 'email'
     }
 
     confirm_resume = body.get('confirm_resume') is True
@@ -301,12 +359,14 @@ def api_user_info_save(request):
         if body_key in body:
             payload[db_col] = serialize_json_field(body[body_key])
 
-    if not payload:
+    if not payload and education_records is None:
         return JsonResponse({'ok': True, 'message': 'nothing to update'})
 
     # ── Step 3: INSERT or PATCH ───────────────────────────────────────────────
     try:
-        if row_exists:
+        if row_exists and not payload:
+            resp = get_resp
+        elif row_exists:
             # PATCH: update only the columns present in payload
             resp = _session.patch(
                 f'{settings.SUPABASE_URL}/rest/v1/user_info',
@@ -360,6 +420,20 @@ def api_user_info_save(request):
                 {'error': f'Supabase {resp.status_code}', 'detail': resp.text},
                 status=502,
             )
+
+        if education_records is not None:
+            education_response = _session.post(
+                f'{settings.SUPABASE_URL}/rest/v1/rpc/save_profile_education',
+                json={
+                    'profile_email': email,
+                    'education_records': education_records,
+                    'removed_ids': removed_ids,
+                },
+                headers=_supabase_headers(),
+                timeout=(5, 15),
+            )
+            education_response.raise_for_status()
+            return JsonResponse({'ok': True, 'education': _profile_education(education_response.json())})
 
         return JsonResponse({'ok': True})
 

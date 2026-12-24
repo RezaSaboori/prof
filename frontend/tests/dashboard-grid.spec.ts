@@ -34,7 +34,12 @@ test("dashboard fits desktop square cells, content-sized mobile rows and full fo
         width: grid.getBoundingClientRect().width,
         cards: cards.map((card) => {
           const rect = card.getBoundingClientRect();
-          return { y: rect.y, height: rect.height, width: rect.width };
+          return {
+            y: rect.y,
+            height: rect.height,
+            width: rect.width,
+            minimumHeight: parseFloat(getComputedStyle(card).minBlockSize),
+          };
         }),
         overflow:
           document.documentElement.scrollWidth >
@@ -61,7 +66,7 @@ test("dashboard fits desktop square cells, content-sized mobile rows and full fo
     expect(wallet.width).toBeCloseTo(tips.width, 1);
     expect(wallet.height).toBeCloseTo(tips.height, 1);
     if (width >= 460 && width <= 960) {
-      expect(tips.height).toBeCloseTo(tips.width, 1);
+      expect(tips.height).toBeCloseTo(Math.max(tips.width, tips.minimumHeight), 1);
     }
     if (expectedColumns > 1)
       expect(layout.cards[0].width).toBeGreaterThan(wallet.width * 2);
@@ -318,6 +323,16 @@ test("long body scrolls independently and footer submits the selected body form"
     footer: card.querySelector("footer")!.getBoundingClientRect().y,
   }));
   const body = action.locator(".container__body");
+  await expect(body).toHaveAttribute("data-scroll-needed", "");
+  const slotSpacing = await action.evaluate((card) => {
+    const header = card.querySelector("header")!.getBoundingClientRect();
+    const body = card.querySelector(".container__body")!.getBoundingClientRect();
+    const footer = card.querySelector("footer")!.getBoundingClientRect();
+    const padding = parseFloat(getComputedStyle(card).paddingBottom);
+    return [body.top - header.bottom, footer.top - body.bottom, card.getBoundingClientRect().bottom - footer.bottom]
+      .every((gap) => Math.abs(gap - padding) <= 1);
+  });
+  expect(slotSpacing).toBe(true);
   await body.focus();
   await body.press("End");
   await expect

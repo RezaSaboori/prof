@@ -173,6 +173,7 @@ input.ui-input-field:is(:autofill, :-webkit-autofill) {
 .ui-dropdown {
   inline-size: 100%;
   min-inline-size: 0;
+  margin-block-start: auto;
 }
 
 .ui-dropdown__trigger {
@@ -202,6 +203,7 @@ input.ui-input-field:is(:autofill, :-webkit-autofill) {
 .ui-dropdown__chevron.glass {
   display: grid;
   flex: none;
+  align-self: flex-end;
   place-items: center;
   inline-size: var(--ui-input-action-size);
   block-size: var(--ui-input-action-size);

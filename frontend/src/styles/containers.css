@@ -92,21 +92,41 @@
     var(--container-scroll-clearance),
     var(--container-scroll-block-gap, var(--container-padding))
   );
+  --container-scroll-block-end-clearance: min(
+    var(--container-scroll-block-clearance),
+    var(--container-scroll-block-end-gap, var(--container-scroll-block-clearance))
+  );
   --container-scroll-inline-clearance: min(
     var(--container-scroll-clearance),
     calc(var(--container-padding) + var(--spacing-sm))
   );
-  padding-block: var(--container-scroll-block-clearance);
+  padding-block: var(--container-scroll-block-clearance)
+    var(--container-scroll-block-end-clearance);
   padding-inline: var(--container-scroll-inline-clearance);
-  margin-block: calc(-1 * var(--container-scroll-block-clearance));
+  margin-block: calc(-1 * var(--container-scroll-block-clearance))
+    calc(-1 * var(--container-scroll-block-end-clearance));
   margin-inline: calc(-1 * var(--container-scroll-inline-clearance));
   max-block-size: calc(
     var(--container-scroll-content-limit) +
-      2 * var(--container-scroll-block-clearance)
+      var(--container-scroll-block-clearance) +
+      var(--container-scroll-block-end-clearance)
   );
 }
 
-/* Keep anchored controls above the enlarged scrollport's overlapping gutter. */
+/* A card body borrows inline paint room only. Its clip stays inside the slot gaps. */
+:where(.container, .card_container, .modal_container)
+  > .container__body.container-scroll-pad {
+  --container-scroll-block-gap: 0px;
+}
+
+/* Compact card layouts restore the shell's slot spacing when their body scrolls. */
+:is(.container, .card_container, .modal_container):has(
+    > .container__body.container-scroll-pad[data-scroll-needed]
+  ) {
+  row-gap: var(--container-padding);
+}
+
+/* Keep anchored controls above the body and its compensated inline gutter. */
 :where(.container, .card_container, .modal_container):has(> .container-scroll-pad)
   > :is(.container__header, .container__footer) {
   z-index: 1;

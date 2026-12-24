@@ -393,6 +393,17 @@ test("search preferences grow within a scrollable body and keep actions in view"
   );
 
   const draft = companies.getByRole("textbox", { name: "Blocked Companies" });
+  const tagInputShell = companies.locator(".ui-input-shell--grow.ui-input-shell--with-action");
+  const listBounds = (await tagList.boundingBox())!;
+  const inputBounds = (await tagInputShell.boundingBox())!;
+  expect(inputBounds.y - listBounds.y - listBounds.height).toBeCloseTo(8, 1);
+  const chipGaps = await tagList.locator(".ui-glass-button__inset").evaluateAll((faces) => {
+    const [first, ...others] = faces.map((face) => face.getBoundingClientRect());
+    const nextInRow = others.find((face) => face.top === first.top)!;
+    const nextRow = others.find((face) => face.top > first.top)!;
+    return [nextInRow.left - first.right, nextRow.top - first.bottom];
+  });
+  for (const gap of chipGaps) expect(gap).toBeCloseTo(4, 1);
   await expect(draft).toHaveCSS("font-size", "13px");
   await expect(draft).toHaveCSS("margin-block-start", "4px");
   await expect(draft).toHaveCSS("margin-block-end", "4px");
@@ -636,6 +647,87 @@ test("document edits, undo, save, revisions and sanitized preview", async ({
   await dialog.getByRole("button", { name: "Save document", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
 });
+test("profile edits table-backed education cards in API order", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 540 });
+  await page.route("**/dashboard/api/user-info/", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...await response.json(),
+        education_from_table: true,
+        skills: Array.from({ length: 120 }, (_, index) => `Clinical research skill ${index + 1}`),
+        education: [
+          { id: 8, degree: "High School", institution: "Cedar Ridge", start_year: "2007" },
+          { id: 3, degree: "MD", institution: "Westbridge University", graduated: true },
+          { id: 4, degree: "PhD", major: "Epidemiology", activities: ["Journal Club"] },
+        ],
+      },
+    });
+  });
+  await page.goto("/dashboard/profile/");
+  const education = page.getByRole("heading", { name: "Education" }).locator("../..");
+  const cards = education.locator(".container_compact_3xl");
+  const skills = page.getByRole("heading", { name: "Skills", exact: true }).locator("../..");
+  await expect(skills.locator("label")).toHaveCount(0);
+  await expect(skills.getByRole("textbox", { name: "Skills", exact: true })).toBeVisible();
+  await expect(cards).toHaveCount(3);
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 540 });
+    await expect.poll(() => education.evaluate((section) => {
+      const gap = parseFloat(getComputedStyle(section.parentElement!).rowGap);
+      const dock = document.querySelector<HTMLElement>(".prof-sidebar")!;
+      const dockInset = parseFloat(getComputedStyle(dock).insetBlockEnd);
+      const dockAllowance = innerWidth <= 960
+        ? dock.getBoundingClientRect().height + 2 * dockInset : 0;
+      const cap = innerHeight - 2 * gap - dockAllowance;
+      const body = section.querySelector(".container__body")!;
+      const bodyStyle = getComputedStyle(body);
+      const available = body.clientHeight - parseFloat(bodyStyle.paddingBlockStart) -
+        parseFloat(bodyStyle.paddingBlockEnd);
+      return {
+        sectionFits: section.getBoundingClientRect().height <= cap + 1,
+        recordsFit: [...body.querySelectorAll(".profile-record")].every(
+          (record) => record.getBoundingClientRect().height <= available + 1,
+        ),
+        bodyScrolls: body.scrollHeight > body.clientHeight,
+      };
+    })).toEqual({ sectionFits: true, recordsFit: true, bodyScrolls: true });
+    await expect.poll(() => page.locator(".profile-scroll-body, .profile-section .ui-tags__list").evaluateAll(
+      (scrollports) => scrollports.filter((port) => port.scrollWidth > port.clientWidth + 1)
+        .map((port) => port.getAttribute("aria-label")),
+    )).toEqual([]);
+    await expect.poll(() => skills.evaluate((section) => {
+      const height = section.getBoundingClientRect().height;
+      const limit = parseFloat(getComputedStyle(section).maxBlockSize);
+      const tags = section.querySelector(".ui-tags__list")!;
+      const input = section.querySelector(".ui-tags > .ui-input-shell")!.getBoundingClientRect();
+      const inset = parseFloat(getComputedStyle(section).paddingBottom);
+      return Math.abs(height - limit) <= 1 && tags.scrollHeight > tags.clientHeight &&
+        Math.abs(input.top - tags.getBoundingClientRect().bottom - inset) <= 1 &&
+        Math.abs(section.getBoundingClientRect().bottom - input.bottom - inset) <= 1;
+    })).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 540 });
+  await expect.poll(() => cards.first().evaluate((card) => {
+    const body = card.querySelector(".container__body")!.getBoundingClientRect();
+    const footer = card.querySelector("footer")!.getBoundingClientRect();
+    const bounds = card.getBoundingClientRect();
+    const inset = parseFloat(getComputedStyle(card).paddingBottom);
+    return [body.top - bounds.top, footer.top - body.bottom, bounds.bottom - footer.bottom]
+      .every((gap) => Math.abs(gap - inset) <= 1);
+  })).toBe(true);
+  await expect(cards.nth(0).getByRole("textbox", { name: "Institution" })).toHaveValue("Cedar Ridge");
+  await expect(cards.nth(1).getByText("Graduated", { exact: true })).toBeVisible();
+  await expect(education.getByText("Journal Club")).toBeVisible();
+  await education.getByRole("button", { name: "Add degree" }).click();
+  await expect(cards).toHaveCount(4);
+  await cards.nth(3).getByRole("textbox", { name: "Institution" }).fill("Northfield");
+  const save = page.waitForRequest("**/dashboard/api/user-info/save/");
+  await page.getByRole("button", { name: "Save Changes" }).click();
+  expect((await save).postDataJSON().education_records[3].institution).toBe("Northfield");
+});
+
 test("profile drafts survive tab switching and save", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard/profile/");
@@ -644,8 +736,44 @@ test("profile drafts survive tab switching and save", async ({ page }) => {
     "Home", "Jobs", "Profile",
   ]);
   await expect(navigation.getByText("Profile", { exact: true }).locator("..")).toHaveAttribute("aria-current", "page");
-  const name = page.getByRole("textbox", { name: "Full Name", exact: true });
+  const name = page.getByRole("textbox", { name: "Name", exact: true });
   await expect(name).toHaveValue("Jane Doe");
+  await expect(page.getByRole("textbox", { name: "Phone", exact: true })).toHaveValue("+1 555 0100");
+  const email = page.getByRole("textbox", { name: "Email", exact: true });
+  await expect(email).toHaveValue("jane@example.com");
+  await expect(email).toHaveAttribute("readonly", "");
+  await expect(page.getByRole("textbox", { name: "LinkedIn", exact: true })).toHaveValue("https://linkedin.com/in/jane");
+  await expect(page.getByRole("textbox", { name: "Location", exact: true })).toHaveValue("San Francisco");
+  const education = page.getByRole("heading", { name: "Education" }).locator("../..");
+  await expect(education).toHaveClass(/container_standard_5xl/);
+  const addDegree = education.locator("footer").getByRole("button", { name: "Add degree" });
+  await addDegree.click();
+  const record = education.locator(".container_compact_3xl");
+  await expect(record).toBeVisible();
+  const activity = record.getByRole("textbox", { name: "Activities" });
+  await expect(activity).toHaveClass(/ui-expandable-input/);
+  await activity.fill("Student council");
+  await record.getByRole("button", { name: "Add activity" }).click();
+  await expect(record.getByRole("button", { name: "Remove Student council" }))
+    .toHaveClass(/ui-glass-button--inset ui-tags__chip/);
+  await record.getByRole("button", { name: "Remove degree 1" }).click();
+  await expect(record).toHaveCount(0);
+  const experience = page.getByRole("heading", { name: "Experience" }).locator("../..");
+  await experience.getByRole("button", { name: "Add experience" }).click();
+  const achievement = experience.getByRole("textbox", { name: "Achievements" });
+  await expect(achievement).toHaveClass(/ui-expandable-input/);
+  await achievement.fill("Improved reporting, reduced errors");
+  await achievement.press("Enter");
+  await expect(experience.getByRole("button", { name: "Remove Improved reporting, reduced errors" }))
+    .toHaveClass(/ui-glass-button--inset ui-tags__chip/);
+  await experience.getByRole("button", { name: "Remove experience 1" }).click();
+  const skill = page.getByRole("textbox", { name: "Skills" });
+  await expect(skill).toHaveClass(/ui-expandable-input/);
+  await skill.fill("Data analysis");
+  await page.getByRole("button", { name: "Add skill" }).click();
+  const skillChip = page.getByRole("button", { name: "Remove Data analysis" });
+  await expect(skillChip).toHaveClass(/ui-glass-button--inset ui-tags__chip/);
+  await skillChip.click();
   await name.fill("Jane Example");
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Hello Jane" })).toBeVisible();
@@ -834,6 +962,18 @@ test("shared containers, keyboard dropdowns, and dialog focus", async ({
   });
   expect(geometry).toEqual({ radius: "52px", padding: "32px" });
   const options = page.getByLabel("Options", { exact: true });
+  const chevronGaps = await options.evaluate((trigger) => {
+    trigger.style.minBlockSize = "80px";
+    const chevron = trigger.querySelector(".ui-dropdown__chevron")!;
+    const buttonBounds = trigger.getBoundingClientRect();
+    const iconBounds = chevron.getBoundingClientRect();
+    trigger.style.removeProperty("min-block-size");
+    return {
+      top: iconBounds.top - buttonBounds.top,
+      bottom: buttonBounds.bottom - iconBounds.bottom,
+    };
+  });
+  expect(chevronGaps.bottom).toBeLessThan(chevronGaps.top);
   const email = page.getByRole("textbox", { name: "Email", exact: true });
   await options.focus();
   await page.keyboard.press("Shift+Tab");

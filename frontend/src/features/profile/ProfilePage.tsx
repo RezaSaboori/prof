@@ -1,4 +1,3 @@
-import { GlassCard } from "@/components/ui/GlassCard";
 import { Field } from "@/components/ui/Field";
 import { SingleLineInput } from "@/components/ui/inputs/SingleLineInput";
 import { TagInput } from "@/components/ui/TagInput";
@@ -10,6 +9,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useUnsavedChanges } from "@/lib/useUnsavedChanges";
 import { useProfile } from "./useProfile";
 import { RecordCollection } from "./RecordCollection";
+import { ProfileSection } from "./ProfileSection";
 import type { ResumeOnboarding } from "../dashboard/useResumeOnboarding";
 import "./profile.css";
 export default function ProfilePage({ resume }: { resume: ResumeOnboarding }) {
@@ -28,24 +28,22 @@ export default function ProfilePage({ resume }: { resume: ResumeOnboarding }) {
       >
         {!loaded && !profile.loadFailed && <Skeleton label="Loading your profile" />}
         <fieldset disabled={busy || !loaded || profile.resumeProcessing}>
-          <GlassCard
-            variant="container_standard_5xl"
-            heading={<h2>Personal Information</h2>}
-          >
+          <ProfileSection heading="Personal Information">
             <div className="profile-fields">
               {(
                 [
-                  ["name", "Full Name", "text"],
+                  ["name", "Name", "text"],
                   ["phone", "Phone", "tel"],
-                  ["linkedin", "LinkedIn URL", "url"],
-                  ["website", "Website", "url"],
+                  ["email", "Email", "email"],
+                  ["linkedin", "LinkedIn", "url"],
                   ["location", "Location", "text"],
                 ] as const
               ).map(([key, label, type]) => (
                 <Field label={label} key={key}>
                   <SingleLineInput
                     type={type}
-                    value={value[key]}
+                    value={value[key] ?? ""}
+                    readOnly={key === "email"}
                     onChange={(e) =>
                       setValue({ ...value, [key]: e.target.value })
                     }
@@ -53,91 +51,81 @@ export default function ProfilePage({ resume }: { resume: ResumeOnboarding }) {
                 </Field>
               ))}
             </div>
-          </GlassCard>
-          <GlassCard
-            variant="container_standard_5xl"
-            heading={<h2>Education</h2>}
-          >
-            <RecordCollection
-              label="degree"
-              records={value.education}
-              onChange={(education) => setValue({ ...value, education })}
-              create={() => ({
-                degree: "",
-                major: "",
-                institution: "",
-                start_year: null,
-                end_year: null,
-                gpa: "",
-                honors: "",
-                activities: [],
-              })}
-              fields={[
-                { key: "degree", label: "Degree", type: "degree" },
-                { key: "major", label: "Major" },
-                { key: "institution", label: "Institution" },
-                { key: "start_year", label: "Start year", type: "number" },
-                { key: "end_year", label: "End year", type: "number" },
-                { key: "gpa", label: "GPA" },
-                { key: "honors", label: "Honors" },
-                { key: "activities", label: "Activities", type: "tags" },
-              ]}
+          </ProfileSection>
+          <RecordCollection
+            heading="Education"
+            label="degree"
+            records={value.education}
+            onChange={(education) => setValue({ ...value, education })}
+            create={() => ({
+              degree: "",
+              major: "",
+              institution: "",
+              start_year: null,
+              end_year: null,
+              graduated: null,
+              gpa: "",
+              honors: [],
+              activities: [],
+            })}
+            fields={[
+              { key: "degree", label: "Degree", type: "degree" },
+              { key: "major", label: "Major" },
+              { key: "institution", label: "Institution" },
+              { key: "start_year", label: "Start year", type: "year" },
+              { key: "end_year", label: "End year", type: "year" },
+              { key: "graduated", label: "Graduation status", type: "graduation" },
+              { key: "gpa", label: "GPA" },
+              { key: "honors", label: "Honors", type: "tags", addLabel: "Add honor" },
+              { key: "activities", label: "Activities", type: "tags", addLabel: "Add activity" },
+            ]}
+          />
+          <RecordCollection
+            heading="Certifications"
+            label="certification"
+            records={value.certifications}
+            onChange={(certifications) =>
+              setValue({ ...value, certifications })
+            }
+            create={() => ({
+              certification_name: "",
+              organization: "",
+              date: null,
+            })}
+            fields={[
+              { key: "certification_name", label: "Certification" },
+              { key: "organization", label: "Organization" },
+              { key: "date", label: "Date", type: "date" },
+            ]}
+          />
+          <RecordCollection
+            heading="Experience"
+            label="experience"
+            records={value.experience}
+            onChange={(experience) => setValue({ ...value, experience })}
+            create={() => ({
+              job_title: "",
+              company: "",
+              start_date: null,
+              end_date: null,
+              bullets: [],
+            })}
+            fields={[
+              { key: "job_title", label: "Job title" },
+              { key: "company", label: "Company" },
+              { key: "start_date", label: "Start date", type: "date" },
+              { key: "end_date", label: "End date", type: "date" },
+              { key: "bullets", label: "Achievements", type: "tags", addLabel: "Add achievement" },
+            ]}
+          />
+          <ProfileSection heading="Skills" className="profile-section--skills">
+            <TagInput
+              aria-label="Skills"
+              addLabel="Add skill"
+              value={value.skills}
+              onChange={(skills) => setValue({ ...value, skills })}
             />
-          </GlassCard>
-          <GlassCard
-            variant="container_standard_5xl"
-            heading={<h2>Certifications</h2>}
-          >
-            <RecordCollection
-              label="certification"
-              records={value.certifications}
-              onChange={(certifications) =>
-                setValue({ ...value, certifications })
-              }
-              create={() => ({
-                certification_name: "",
-                organization: "",
-                date: null,
-              })}
-              fields={[
-                { key: "certification_name", label: "Certification" },
-                { key: "organization", label: "Organization" },
-                { key: "date", label: "Date", type: "date" },
-              ]}
-            />
-          </GlassCard>
-          <GlassCard
-            variant="container_standard_5xl"
-            heading={<h2>Experience</h2>}
-          >
-            <RecordCollection
-              label="experience"
-              records={value.experience}
-              onChange={(experience) => setValue({ ...value, experience })}
-              create={() => ({
-                job_title: "",
-                company: "",
-                start_date: null,
-                end_date: null,
-                bullets: [],
-              })}
-              fields={[
-                { key: "job_title", label: "Job title" },
-                { key: "company", label: "Company" },
-                { key: "start_date", label: "Start date", type: "date" },
-                { key: "end_date", label: "End date", type: "date" },
-                { key: "bullets", label: "Achievements", type: "tags" },
-              ]}
-            />
-          </GlassCard>
-          <GlassCard variant="container_standard_5xl" heading={<h2>Skills</h2>}>
-            <Field label="Skills">
-              <TagInput
-                value={value.skills}
-                onChange={(skills) => setValue({ ...value, skills })}
-              />
-            </Field>
-          </GlassCard>
+          </ProfileSection>
           <div className="ui-button-row">
             <StatefulGlassButton
               type="submit"

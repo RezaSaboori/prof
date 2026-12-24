@@ -1,11 +1,13 @@
 export interface Education {
+  id?: number;
+  graduated?: boolean | null;
   degree: string;
   major: string;
   institution: string;
   start_year: string | null;
   end_year: string | null;
   gpa: string;
-  honors: string;
+  honors: string | string[];
   activities: string[];
 }
 export interface Certification {
@@ -21,10 +23,11 @@ export interface Experience {
   bullets: string[];
 }
 export interface Profile {
+  education_from_table: boolean;
   name: string;
   phone: string;
   linkedin: string;
-  website: string;
+  email: string;
   location: string;
   skills: string[];
   education: Education[];
@@ -32,10 +35,11 @@ export interface Profile {
   experience: Experience[];
 }
 export const emptyProfile: Profile = {
+  education_from_table: false,
   name: "",
   phone: "",
   linkedin: "",
-  website: "",
+  email: "",
   location: "",
   skills: [],
   education: [],

@@ -16,7 +16,7 @@ from django.urls import path
 from django.views.decorators.csrf import csrf_protect
 from django.core.management import call_command
 
-PROFILE = {'name': 'Jane Doe', 'phone': '+1 555 0100', 'linkedin': 'https://linkedin.com/in/jane', 'website': '', 'location': 'San Francisco', 'skills': ['Python', 'SQL'], 'education': [], 'certifications': [], 'experience': [], 'work_style': ['Remote'], 'blocked_industries': [], 'blocked_companies': [], 'blocked_titles': [], 'blocked_details': []}
+PROFILE = {'name': 'Jane Doe', 'phone': '+1 555 0100', 'linkedin': 'https://linkedin.com/in/jane', 'email': 'jane@example.com', 'location': 'San Francisco', 'skills': ['Python', 'SQL'], 'education': [], 'certifications': [], 'experience': [], 'work_style': ['Remote'], 'blocked_industries': [], 'blocked_companies': [], 'blocked_titles': [], 'blocked_details': []}
 JOBS = [{'id': 42, 'title': 'Senior Software Engineer', 'company': 'Example Company', 'location': 'Remote', 'score': 95, 'paid': 1, 'is_available': True, 'salary': '$180,000–$220,000', 'date_posted_display': 'Today', 'date_posted_sort': '2026-12-01', 'qualifications_title': 'The opportunity', 'qualifications_text': 'Build useful software with a thoughtful team.', 'score_analysis': '## Strong match\nYour Python experience aligns with the role.', 'resume': '# Jane Doe\nSoftware engineer.', 'cover_letter': 'Dear hiring team,\nI would love to join your team.'}, {'id': 43, 'title': 'Platform Engineer', 'company': 'Another Company', 'location': 'London', 'score': 88, 'paid': 0, 'is_available': True, 'salary': '$160,000', 'qualifications_text': 'Reliable systems.'}]
 RUN = {'status': 'idle'}
 DOCUMENTS = {}

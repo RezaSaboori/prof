@@ -1,4 +1,5 @@
 .prof-app {
+  --navigation-island-bottom-inset: max(var(--spacing-md), env(safe-area-inset-bottom, 0px));
   --navigation-island-height: calc(
     var(--control-height) + 3 * var(--spacing-xs)
   );
@@ -240,7 +241,7 @@
   }
   .prof-app > header.prof-header {
     inset-block-start: auto;
-    inset-block-end: max(var(--spacing-md), env(safe-area-inset-bottom));
+    inset-block-end: var(--navigation-island-bottom-inset);
     gap: var(--spacing-sm);
     justify-content: center;
     padding: 0;
@@ -264,13 +265,13 @@
   .prof-app--dashboard > .prof-main {
     --page-load-height: calc(
       100svh - var(--navigation-island-height) -
-        max(var(--spacing-md), env(safe-area-inset-bottom))
+        var(--navigation-island-bottom-inset)
     );
     margin-inline-start: 0;
     inline-size: 100%;
     padding-block-end: calc(
       var(--navigation-island-height) +
-        max(var(--spacing-md), env(safe-area-inset-bottom))
+        var(--navigation-island-bottom-inset)
     );
   }
   /* Optical spacing exception: keep dock clearance inside the footer island, so its
@@ -285,7 +286,7 @@
     position: fixed;
     inset-inline: var(--spacing-sm);
     inset-block-start: auto;
-    inset-block-end: max(var(--spacing-md), env(safe-area-inset-bottom));
+    inset-block-end: var(--navigation-island-bottom-inset);
     block-size: auto;
     inline-size: auto;
     flex-direction: row;
