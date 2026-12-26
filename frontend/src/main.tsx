@@ -1,4 +1,4 @@
-import React, { lazy } from "react";
+import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import {
   createBrowserRouter,
@@ -20,7 +20,14 @@ const router = createBrowserRouter([
     element: <SiteLayout />,
     errorElement: <RouteError />,
     children: [
-      { path: "/", element: <Landing /> },
+      {
+        path: "/",
+        element: (
+          <Suspense fallback={null}>
+            <Landing />
+          </Suspense>
+        ),
+      },
       { path: "/pin/", element: null },
       { path: "/auth/login/", element: null },
       { path: "/dashboard/", element: protectedPage(null) },

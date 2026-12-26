@@ -381,23 +381,18 @@ test("search preferences grow within a scrollable body and keep actions in view"
   await expect
     .poll(() => tagList.evaluate((el) => el.scrollHeight - el.clientHeight))
     .toBeGreaterThan(0);
-  const chip = tagList.getByRole("button", {
-    name: "Remove Company 1",
-    exact: true,
+  const chip = tagList.locator(".ui-tags__chip").filter({
+    has: page.getByRole("button", { name: "Remove Company 1", exact: true }),
   });
   await expect(chip).toHaveCSS("font-size", "11px");
-  await expect(chip).toHaveAttribute("data-control-size", "micro");
-  await expect(chip.locator(".ui-glass-button__inset")).toHaveCSS(
-    "column-gap",
-    "8px",
-  );
+  await expect(chip).toHaveCSS("column-gap", "8px");
 
   const draft = companies.getByRole("textbox", { name: "Blocked Companies" });
   const tagInputShell = companies.locator(".ui-input-shell--grow.ui-input-shell--with-action");
   const listBounds = (await tagList.boundingBox())!;
   const inputBounds = (await tagInputShell.boundingBox())!;
   expect(inputBounds.y - listBounds.y - listBounds.height).toBeCloseTo(8, 1);
-  const chipGaps = await tagList.locator(".ui-glass-button__inset").evaluateAll((faces) => {
+  const chipGaps = await tagList.locator(".ui-tags__chip").evaluateAll((faces) => {
     const [first, ...others] = faces.map((face) => face.getBoundingClientRect());
     const nextInRow = others.find((face) => face.top === first.top)!;
     const nextRow = others.find((face) => face.top > first.top)!;
@@ -521,19 +516,17 @@ test("search preferences grow within a scrollable body and keep actions in view"
     has: page.getByRole("heading", { name: "Blocked Details" }),
   });
   const detailTags = detailsCard.getByRole("group", { name: "Added tags" });
-  const multilineChip = detailTags.getByRole("button");
+  const multilineChip = detailTags.locator(".ui-tags__chip");
   await expect(multilineChip).toHaveCount(1);
   await expect(badge).toHaveText("45");
-  const chipFace = multilineChip.locator(".ui-glass-button__inset");
-  const label = chipFace.locator("span").first();
-  const remove = chipFace.locator('span[aria-hidden="true"]');
+  const label = multilineChip.locator(".ui-tags__label");
+  const remove = multilineChip.getByRole("button");
   await expect(label).toHaveCSS("white-space", "pre-wrap");
   expect(await label.textContent()).toBe(multilineTag);
   const chipRadius = await multilineChip.evaluate(
     (element) => getComputedStyle(element).borderTopLeftRadius,
   );
   expect(parseFloat(chipRadius)).toBeLessThan(24);
-  await expect(chipFace).toHaveCSS("border-top-left-radius", chipRadius);
   expect((await remove.boundingBox())!.y).toBeCloseTo(
     (await label.boundingBox())!.y,
     0,
@@ -755,7 +748,7 @@ test("profile drafts survive tab switching and save", async ({ page }) => {
   await activity.fill("Student council");
   await record.getByRole("button", { name: "Add activity" }).click();
   await expect(record.getByRole("button", { name: "Remove Student council" }))
-    .toHaveClass(/ui-glass-button--inset ui-tags__chip/);
+    .toBeVisible();
   await record.getByRole("button", { name: "Remove degree 1" }).click();
   await expect(record).toHaveCount(0);
   const experience = page.getByRole("heading", { name: "Experience" }).locator("../..");
@@ -765,15 +758,20 @@ test("profile drafts survive tab switching and save", async ({ page }) => {
   await achievement.fill("Improved reporting, reduced errors");
   await achievement.press("Enter");
   await expect(experience.getByRole("button", { name: "Remove Improved reporting, reduced errors" }))
-    .toHaveClass(/ui-glass-button--inset ui-tags__chip/);
+    .toBeVisible();
   await experience.getByRole("button", { name: "Remove experience 1" }).click();
   const skill = page.getByRole("textbox", { name: "Skills" });
   await expect(skill).toHaveClass(/ui-expandable-input/);
   await skill.fill("Data analysis");
   await page.getByRole("button", { name: "Add skill" }).click();
-  const skillChip = page.getByRole("button", { name: "Remove Data analysis" });
-  await expect(skillChip).toHaveClass(/ui-glass-button--inset ui-tags__chip/);
-  await skillChip.click();
+  const skillLabel = page.getByText("Data analysis", { exact: true });
+  const removeSkill = page.getByRole("button", { name: "Remove Data analysis" });
+  await skillLabel.click();
+  await expect(removeSkill).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await removeSkill.hover();
+  await expect(removeSkill).toHaveCSS("background-color", "rgb(255, 56, 60)");
+  await removeSkill.click();
+  await expect(skillLabel).toHaveCount(0);
   await name.fill("Jane Example");
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Hello Jane" })).toBeVisible();
@@ -898,6 +896,7 @@ test("landing fallback, anchors and reduced motion", async ({ page }) => {
   );
   await page.goto("/");
   const readMore = page.getByRole("button", { name: "Read more" });
+  await expect(page.locator(".ui-page-load")).toHaveCount(0);
   await expect(readMore).toHaveClass(/transparent_black_glass/);
   await readMore.click();
   await expect(page).toHaveURL("/");

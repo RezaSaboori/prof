@@ -1,6 +1,5 @@
 import { useId, useState } from "react";
 import { ExpandableInput } from "./inputs/ExpandableInput";
-import { GlassButton } from "./GlassButton";
 import "./TagInput.css";
 
 function tagWithLineBreaks(tag: string) {
@@ -49,19 +48,18 @@ export function TagInput({
           {value.map((tag) => {
             const label = tagWithLineBreaks(tag);
             return (
-              <GlassButton
-                key={tag}
-                className="ui-tags__chip"
-                color="primary"
-                density="micro"
-                inset
-                isDisabled={disabled}
-                aria-label={`Remove ${label}`}
-                onPress={() => onChange(value.filter((saved) => saved !== tag))}
-              >
-                <span>{label}</span>
-                <span aria-hidden="true">×</span>
-              </GlassButton>
+              <div key={tag} className="ui-tags__chip blue-glass">
+                <span className="ui-tags__label">{label}</span>
+                <button
+                  type="button"
+                  className="ui-tags__remove"
+                  disabled={disabled}
+                  aria-label={`Remove ${label}`}
+                  onClick={() => onChange(value.filter((saved) => saved !== tag))}
+                >
+                  <span aria-hidden="true">×</span>
+                </button>
+              </div>
             );
           })}
         </div>

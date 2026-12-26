@@ -1,9 +1,9 @@
 import { useEffect, type RefObject } from "react";
 import { startHero } from "./heroRuntime";
-export function useHero(ref: RefObject<HTMLElement>, revealed: boolean) {
+export function useHero(ref: RefObject<HTMLElement>) {
   useEffect(() => {
     const root = ref.current;
-    if (!root || !revealed) return;
+    if (!root) return;
     let dispose = startHero(root);
     const restart = () => {
       dispose();
@@ -35,5 +35,5 @@ export function useHero(ref: RefObject<HTMLElement>, revealed: boolean) {
       window.removeEventListener("prof:hero-restart", restart);
       motion.removeEventListener("change", restart);
     };
-  }, [ref, revealed]);
+  }, [ref]);
 }

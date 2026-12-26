@@ -85,5 +85,7 @@ class FrontendTests(TestCase):
                 response = self.client.get('/')
                 self.assertContains(response, '/static/frontend/assets/app.js')
                 self.assertContains(response, '/static/frontend/assets/app.css')
-                self.assertContains(response, 'href="/static/frontend/assets/loading-hash.svg" crossorigin fetchpriority="high"')
+                self.assertNotContains(response, 'loading-hash.svg')
                 self.assertNotContains(response, '@vite/client')
+                self.client.force_login(self.user)
+                self.assertContains(self.client.get('/dashboard/'), 'href="/static/frontend/assets/loading-hash.svg" crossorigin fetchpriority="high"')

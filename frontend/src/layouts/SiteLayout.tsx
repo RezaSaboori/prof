@@ -225,7 +225,7 @@ function Layout() {
               />
             )}
           </PageLoad>
-        ) : pathname === "/" || pathname === "/__components/" ? (
+        ) : pathname === "/__components/" ? (
           <PageLoad key={pathname}>{() => <Outlet />}</PageLoad>
         ) : (
           <Outlet />

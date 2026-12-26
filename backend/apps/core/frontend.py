@@ -30,14 +30,14 @@ def frontend_response(request, *, page='home', context=None):
                  'showcase': settings.DEBUG}
     dev_url = settings.VITE_DEV_SERVER_URL.rstrip('/') if settings.DEBUG else ''
     scripts, styles = [], []
-    loading_url = dev_url + '/src/assets/loading.svg' if dev_url else ''
+    loading_url = dev_url + '/src/assets/loading.svg' if dev_url and page != 'home' else ''
     if not dev_url:
         manifest_path = Path(settings.FRONTEND_DIST_DIR) / '.vite' / 'manifest.json'
         try:
             manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
             entry = manifest['index.html']
             loading_asset = manifest.get('src/assets/loading.svg')
-            if loading_asset:
+            if loading_asset and page != 'home':
                 loading_url = static('frontend/' + loading_asset['file'])
             seen = set()
 
