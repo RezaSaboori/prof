@@ -40,6 +40,22 @@ export default function ProfilePage({
 
   useLayoutEffect(() => {
     const viewport = form.current;
+    if (!active || !viewport) return;
+    const measure = () => {
+      if (viewport.clientHeight)
+        viewport.style.setProperty(
+          "--profile-viewport-block",
+          `${viewport.clientHeight}px`,
+        );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [active]);
+
+  useLayoutEffect(() => {
+    const viewport = form.current;
     if (!active || loading || !viewport) return;
     const top = viewport.getBoundingClientRect().top;
     const slides = Array.from(
@@ -76,15 +92,14 @@ export default function ProfilePage({
     const viewport = form.current;
     const slide = viewport?.querySelectorAll(".profile-slide")[index];
     if (!viewport || !slide) return;
-    viewport.scrollTo({
-      top:
-        viewport.scrollTop +
-        slide.getBoundingClientRect().top -
-        viewport.getBoundingClientRect().top,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "instant"
-        : "smooth",
-    });
+    const top =
+      viewport.scrollTop +
+      slide.getBoundingClientRect().top -
+      viewport.getBoundingClientRect().top -
+      (parseFloat(getComputedStyle(viewport).scrollPaddingBlockStart) || 0);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+      viewport.scrollTop = top;
+    else viewport.scrollTo({ top, behavior: "smooth" });
   };
 
   const stepSlide = (direction: -1 | 1) =>

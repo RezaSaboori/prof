@@ -1,4 +1,5 @@
 .profile-page {
+  --profile-viewport-block: 100vh;
   --profile-rail-inset: max(var(--spacing-md), env(safe-area-inset-right));
   --profile-rail-padding: var(--spacing-sm);
   --profile-rail-width: calc(
@@ -13,15 +14,16 @@
    clearance for card paint and room beside the cards for pagination. */
 .profile-form {
   block-size: 100%;
-  container-type: size;
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior-y: contain;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
 }
 .profile-form > fieldset {
   --profile-section-gap: var(--spacing-xl);
-  --profile-section-limit: calc(100cqh - 2 * var(--profile-section-gap));
+  --profile-section-limit: calc(
+    var(--profile-viewport-block) - 2 * var(--profile-section-gap)
+  );
   display: flex;
   flex-direction: column;
   border: none;
@@ -32,7 +34,7 @@
 .profile-slide {
   display: grid;
   align-items: safe center;
-  min-block-size: 100cqh;
+  min-block-size: var(--profile-viewport-block);
   min-inline-size: 0;
   padding-block: var(--profile-section-gap);
   padding-inline-start: calc(var(--sidebar-offset) + var(--page-gutter-left));
@@ -219,24 +221,29 @@
     );
   }
   .profile-form {
-    scroll-snap-type: y proximity;
-    scroll-padding-block-start: env(safe-area-inset-top);
+    touch-action: pan-y pinch-zoom;
+    scroll-padding-block-start: env(safe-area-inset-top, 0px);
   }
   .profile-slide {
     /* Leave one spacing step of the next card visible above the dock. */
     min-block-size: calc(
-      100cqh - var(--profile-dock-clearance) - 2 * var(--spacing-md) -
-        env(safe-area-inset-top)
+      var(--profile-viewport-block) - var(--profile-dock-clearance) - 2 *
+        var(--spacing-md) - env(safe-area-inset-top, 0px)
     );
     align-items: start;
     padding-block: var(--spacing-md);
     padding-inline: var(--page-gutter-left) var(--page-gutter-right);
+    scroll-snap-stop: always;
   }
   .profile-slide:first-child {
-    padding-block-start: calc(var(--spacing-md) + env(safe-area-inset-top));
+    padding-block-start: calc(
+      var(--spacing-md) + env(safe-area-inset-top, 0px)
+    );
   }
   .profile-slide:last-child {
-    min-block-size: calc(100cqh - env(safe-area-inset-top));
+    min-block-size: calc(
+      var(--profile-viewport-block) - env(safe-area-inset-top, 0px)
+    );
     padding-block-end: calc(var(--profile-dock-clearance) + var(--spacing-lg));
   }
   .profile-pagination {
@@ -263,8 +270,9 @@
   }
   .profile-form > fieldset {
     --profile-section-limit: calc(
-      100cqh - 2 * var(--profile-section-gap) - var(--profile-dock-clearance) -
-        var(--navigation-island-bottom-inset) - env(safe-area-inset-top)
+      var(--profile-viewport-block) - 2 * var(--profile-section-gap) -
+        var(--profile-dock-clearance) - var(--navigation-island-bottom-inset) -
+        env(safe-area-inset-top, 0px)
     );
   }
   .profile-fields,
