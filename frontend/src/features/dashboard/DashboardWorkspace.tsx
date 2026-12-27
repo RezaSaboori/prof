@@ -16,7 +16,7 @@ export default function DashboardWorkspace({
   onReady: () => void;
 }) {
   const search = useSearchRun();
-  const resume = useResumeOnboarding();
+  const resume = useResumeOnboarding(activeTab === "profile");
   const revealed = usePageRevealed();
   const resumePending = resume.resource.pending && !resume.resource.data;
   useEffect(() => {

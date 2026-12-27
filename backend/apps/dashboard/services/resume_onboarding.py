@@ -17,6 +17,7 @@ from .webhook_dispatch import definitely_not_sent
 
 ACTIVE = ('queued', 'dispatching', 'processing', 'uncertain', 'completing')
 INTAKE_FLAGS = {'resume_analysis': False, 'resume_confirmation': False}
+REVIEW_SECTIONS = ('personal', 'education', 'certifications', 'experience', 'skills')
 MAX_ATTEMPTS = 3
 POLL_DELAY = timedelta(seconds=5)
 TERMINAL_GRACE = timedelta(seconds=15)
@@ -54,9 +55,52 @@ def flags(user):
     return {key: profile.get(key) is True for key in ('resume_analysis', 'resume_confirmation')}
 
 
+class ReviewNotReady(ValueError):
+    pass
+
+
+@transaction.atomic
+def confirm_section(user, section):
+    run, _ = ResumeOnboarding.objects.select_for_update().get_or_create(user=user)
+    try:
+        profile = profile_for(user)
+    except ValueError as exc:
+        raise requests.RequestException('Profile review could not be verified') from exc
+    if profile.get('resume_analysis') is not True:
+        raise ReviewNotReady('Wait for resume analysis before confirming.')
+
+    confirmed = profile.get('resume_confirmation') is True
+    was_confirmed = confirmed
+    if not confirmed and set(REVIEW_SECTIONS).issubset(run.reviewed_sections):
+        run.reviewed_sections = []
+    reviewed = [key for key in REVIEW_SECTIONS if key in run.reviewed_sections or key == section]
+    ready = len(reviewed) == len(REVIEW_SECTIONS)
+    if ready and not confirmed:
+        if type(profile.get('id')) is not int:
+            raise requests.RequestException('Profile review could not be verified')
+        rows = supabase(
+            'PATCH', 'user_info',
+            params={'id': f'eq.{profile["id"]}', 'resume_analysis': 'eq.true'},
+            json={'resume_confirmation': True},
+        )
+        if len(rows) != 1 or rows[0].get('resume_confirmation') is not True:
+            raise requests.RequestException('Resume confirmation could not be verified')
+        confirmed = True
+    if confirmed:
+        reviewed = list(REVIEW_SECTIONS)
+    run.reviewed_sections = reviewed
+    if confirmed and ready and not was_confirmed:
+        run.confirmed_at = timezone.now()
+        run.notice_seen_at = None
+        run.content = ''
+    run.save(update_fields=['reviewed_sections', 'confirmed_at', 'notice_seen_at', 'content'])
+    return {'reviewed_sections': reviewed, 'resume_confirmation': confirmed}
+
+
+@transaction.atomic
 def status(user, run=None, *, profile_flags=None):
     if run is None:
-        run = ResumeOnboarding.objects.filter(user=user).first()
+        run = ResumeOnboarding.objects.select_for_update().filter(user=user).first()
     if profile_flags is None:
         try:
             profile_flags = flags(user)
@@ -64,10 +108,17 @@ def status(user, run=None, *, profile_flags=None):
             if not run or run.phase not in (*ACTIVE, 'failed', 'cancelled'):
                 raise
             profile_flags = INTAKE_FLAGS
+    if run and profile_flags is not INTAKE_FLAGS:
+        # A complete set marks a closed review, including external approvals.
+        complete = set(REVIEW_SECTIONS).issubset(run.reviewed_sections)
+        if profile_flags['resume_confirmation'] != complete:
+            run.reviewed_sections = list(REVIEW_SECTIONS) if profile_flags['resume_confirmation'] else []
+            run.save(update_fields=['reviewed_sections'])
     result = dict(profile_flags)
     submitted = run and run.draft_id and run.phase in (*ACTIVE, 'failed', 'cancelled')
     exhausted = run and run.phase == 'failed' and run.attempts >= MAX_ATTEMPTS
     result.update(
+        reviewed_sections=run.reviewed_sections if run else [],
         phase=run.phase if run else 'idle',
         error='analysis_failed' if exhausted else (run.error if run else ''),
         retry_id=(str(run.draft_id) if run and run.phase == 'failed' and run.content

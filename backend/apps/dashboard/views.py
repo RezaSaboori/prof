@@ -10,6 +10,7 @@ from django.views.decorators.http import require_http_methods
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.contrib.auth.decorators import login_required
 from django.conf import settings
+from django.db import transaction
 import os
 from django.views.decorators.http import require_POST
 from django.conf import settings
@@ -21,11 +22,11 @@ from apps.dashboard.services import (
     job_document_revision_service,
     job_qualification_service,
     logo_service,
+    resume_onboarding,
     score_rationale_service,
 )
 from apps.dashboard.services.search_preferences import PREFERENCE_LABELS
 from .models import ResumeOnboarding
-from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
@@ -260,6 +261,63 @@ def api_user_info_save(request):
     if not isinstance(body, dict):
         return JsonResponse({'error': 'Invalid profile data.'}, status=400)
 
+    if 'confirm_resume_section' in body:
+        section = body['confirm_resume_section']
+        if section not in resume_onboarding.REVIEW_SECTIONS or len(body) != 1:
+            return JsonResponse({'error': 'Confirm one saved section at a time.'}, status=400)
+        try:
+            return JsonResponse({'ok': True, **resume_onboarding.confirm_section(request.user, section)})
+        except resume_onboarding.ReviewNotReady as exc:
+            return JsonResponse({'error': str(exc)}, status=409)
+        except requests.RequestException:
+            logger.exception('Could not confirm profile section for user %s', request.user.pk)
+            return JsonResponse({'error': 'Profile confirmation is temporarily unavailable.'}, status=502)
+
+    if body.get('confirm_resume') is True:
+        return JsonResponse({'error': 'Confirm each profile section separately.'}, status=400)
+
+    review_section = body.pop('review_section', None)
+    if review_section is None:
+        return _save_profile_fields(request, body)
+
+    allowed = {
+        'personal': set(PROFILE_PERSONAL_COLUMNS),
+        'education': {'education_records', 'removed_education_ids'},
+        'certifications': {'certifications'},
+        'experience': {'experience'},
+        'skills': {'skills'},
+    }
+    if (
+        not isinstance(review_section, str) or review_section not in allowed
+        or not body or not body.keys() <= allowed[review_section]
+    ):
+        return JsonResponse({'error': 'Save one profile section at a time.'}, status=400)
+    with transaction.atomic():
+        run, _ = ResumeOnboarding.objects.select_for_update().get_or_create(user=request.user)
+        response = _save_profile_fields(request, body)
+        if response.status_code != 200:
+            return response
+        if review_section in run.reviewed_sections and not set(resume_onboarding.REVIEW_SECTIONS).issubset(run.reviewed_sections):
+            run.reviewed_sections = [key for key in run.reviewed_sections if key != review_section]
+            run.save(update_fields=['reviewed_sections'])
+        result = json.loads(response.content)
+        try:
+            result.update(resume_onboarding.confirm_section(request.user, review_section))
+        except resume_onboarding.ReviewNotReady as exc:
+            result.update(
+                reviewed_sections=run.reviewed_sections,
+                review_error=f'Changes were saved. {exc}',
+            )
+        except requests.RequestException:
+            logger.exception('Could not confirm saved profile section for user %s', request.user.pk)
+            result.update(
+                reviewed_sections=run.reviewed_sections,
+                review_error='Changes were saved. Profile confirmation is temporarily unavailable.',
+            )
+        return JsonResponse(result)
+
+
+def _save_profile_fields(request, body):
     email = request.user.email
     education_records = body.get('education_records')
     removed_ids = body.get('removed_education_ids', [])
@@ -296,8 +354,6 @@ def api_user_info_save(request):
     SCALAR_COLUMNS_MAP = {
         field: column for field, column in PROFILE_PERSONAL_COLUMNS.items() if field != 'email'
     }
-
-    confirm_resume = body.get('confirm_resume') is True
 
     def serialize_json_field(val):
         """Ensure JSON-serialisable value becomes a JSON string for Supabase."""
@@ -339,16 +395,6 @@ def api_user_info_save(request):
 
     # ── Step 2: build the payload ─────────────────────────────────────────────
     payload = {}
-    if confirm_resume:
-        if len(existing_rows) != 1 or existing_rows[0].get('resume_analysis') is not True:
-            return JsonResponse({'error': 'Wait for resume analysis before confirming.'}, status=409)
-        payload['resume_confirmation'] = True
-        if existing_rows[0].get('resume_confirmation') is not True:
-            run, _ = ResumeOnboarding.objects.get_or_create(user=request.user)
-            ResumeOnboarding.objects.filter(pk=run.pk, confirmed_at__isnull=True).update(
-                confirmed_at=timezone.now(), content='',
-            )
-
     # Scalar fields – only include keys that were sent in the request body
     for body_key, db_col in SCALAR_COLUMNS_MAP.items():
         if body_key in body:
@@ -432,6 +478,14 @@ def api_user_info_save(request):
                 headers=_supabase_headers(),
                 timeout=(5, 15),
             )
+            if education_response.status_code == 404:
+                try:
+                    missing_save_function = education_response.json().get('code') == 'PGRST202'
+                except (ValueError, AttributeError):
+                    missing_save_function = False
+                if missing_save_function:
+                    logger.error('Supabase education save function is missing from the API schema')
+                    return JsonResponse({'code': 'education_save_unavailable'}, status=503)
             education_response.raise_for_status()
             return JsonResponse({'ok': True, 'education': _profile_education(education_response.json())})
 

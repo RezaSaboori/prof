@@ -76,6 +76,7 @@ class ResumeOnboarding(models.Model):
     lease_until = models.DateTimeField(null=True)
     error = models.CharField(max_length=32, blank=True)
     confirmed_at = models.DateTimeField(null=True)
+    reviewed_sections = models.JSONField(default=list, blank=True)
     notice_seen_at = models.DateTimeField(null=True)
 
 

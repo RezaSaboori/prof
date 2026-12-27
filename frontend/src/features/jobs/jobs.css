@@ -93,7 +93,7 @@
 
 .prof-job.card_container {
   --container-padding: var(--spacing-lg);
-  gap: var(--spacing-xl);
+  --container-slot-gap: var(--spacing-xl);
 }
 
 .prof-job > .container__body {
@@ -334,7 +334,7 @@
   max-block-size: min(85dvh, var(--visual-viewport-height, 100dvh));
   padding-block-start: var(--spacing-lg);
   margin: 0;
-  row-gap: var(--spacing-lg);
+  --container-slot-gap: var(--spacing-lg);
 }
 
 .ui-dialog.job-dialog.glass-transparent {
@@ -366,16 +366,11 @@
 }
 
 .job-dialog.job-document-dialog {
-  row-gap: var(--spacing-md);
+  --container-slot-gap: var(--spacing-md);
 }
 
 .job-document-dialog > .ui-dialog__header {
   margin-block-end: var(--spacing-md);
-}
-
-.job-document-dialog > .ui-dialog__footer {
-  padding: 0;
-  margin: 0;
 }
 
 .job-document-dialog .ui-dialog__actions {
@@ -484,12 +479,9 @@
 
 .ui-dialog.job-save-confirmation {
   max-inline-size: min(32rem, calc(100% - 2 * var(--spacing-xl)));
-  row-gap: var(--spacing-md);
+  --container-slot-gap: var(--spacing-md);
 }
 
-.job-save-confirmation .ui-dialog__footer {
-  gap: var(--spacing-sm);
-}
 @media (max-width: 960px) {
   .jobs-toolbar > .ui-dropdown {
     inline-size: 100%;
@@ -542,7 +534,7 @@
       )
     );
     padding-block-start: var(--spacing-md);
-    row-gap: var(--spacing-md);
+    --container-slot-gap: var(--spacing-md);
   }
 
   .ui-dialog.job-save-confirmation {

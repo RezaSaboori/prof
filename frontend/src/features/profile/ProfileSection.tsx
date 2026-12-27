@@ -9,7 +9,7 @@ export function ProfileSection({
   bodyRef,
   className = "",
   loading,
-  pageTitle,
+  intro,
 }: {
   heading: string;
   footer?: ReactNode;
@@ -18,12 +18,12 @@ export function ProfileSection({
   bodyRef?: Ref<HTMLDivElement>;
   className?: string;
   loading?: boolean;
-  pageTitle?: ReactNode;
+  intro?: ReactNode;
 }) {
   return (
     <div className="profile-slide">
       <div className="profile-slide__content">
-        {pageTitle}
+        {intro}
         <GlassCard
           variant="container_standard_5xl"
           className={`profile-section ${className}`}

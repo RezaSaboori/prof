@@ -335,7 +335,7 @@ test("long body scrolls independently and footer submits the selected body form"
     const padding = parseFloat(getComputedStyle(card).paddingBottom);
     return startClearance > 0 && endClearance > 0 && [
       body.top + startClearance - header.bottom,
-      footer.top - (body.bottom - endClearance),
+      footer.top - body.bottom,
       card.getBoundingClientRect().bottom - footer.bottom,
     ].every((gap) => Math.abs(gap - padding) <= 1);
   });

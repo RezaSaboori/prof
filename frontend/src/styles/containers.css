@@ -2,11 +2,13 @@
 :where(.container, .card_container, .modal_container, .grid_container) {
   --container-radius: 0px;
   --container-padding: 0px;
+  --container-slot-gap: var(--container-padding);
   box-sizing: border-box;
   min-inline-size: 0;
   border-radius: var(--container-radius);
   padding: var(--container-padding);
   gap: var(--container-padding);
+  row-gap: var(--container-slot-gap);
   overflow: visible;
 }
 
@@ -117,13 +119,20 @@
 :is(.container, .card_container, .modal_container):has(
     > .container__body.container-scroll-pad[data-scroll-needed]
   ) {
-  row-gap: var(--container-padding);
+  --container-slot-gap: var(--container-padding);
 }
 
 /* Keep anchored controls above the body and its compensated inline gutter. */
 :where(.container, .card_container, .modal_container):has(> .container-scroll-pad)
   > :is(.container__header, .container__footer) {
   z-index: 1;
+}
+
+/* Preserve the visible footer gap at the scroll viewport's clipping edge.
+   Keep the viewport's inner clearance so its last item can still paint. */
+:where(.container, .card_container, .modal_container, .grid_container)
+  > .container-scroll-pad:has(~ .container__footer:not(:empty, [hidden])) {
+  margin-block-end: 0;
 }
 
 .container__header {
@@ -154,11 +163,25 @@
   display: none;
 }
 
+:where(.container, .card_container, .modal_container, .grid_container)
+  > .container__footer {
+  flex: none;
+  padding: 0;
+  gap: var(--card-footer-gap);
+}
+
+/* The preceding gap and footer margin together match the shell's bottom inset. */
+:where(.container, .card_container, .modal_container, .grid_container)
+  > :where(.container__header, .container__body, .container-scroll-pad):not(:empty, [hidden])
+  ~ .container__footer {
+  margin-block-start: calc(var(--container-padding) - var(--container-slot-gap));
+}
+
 .card_container > .container__footer {
   align-items: center;
 }
 
-.modal_container > :is(.container__header, .container__footer) {
+.modal_container > .container__header {
   padding: 0;
   flex-shrink: 0;
 }

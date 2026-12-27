@@ -26,7 +26,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {createPortal(
         <>
           <div className="sr-only" role="status" aria-atomic="true">
-            {announcement?.tone === "success" && (
+            {announcement && announcement.tone !== "error" && (
               <span key={announcement.id}>{announcement.message}</span>
             )}
           </div>

@@ -22,6 +22,8 @@ async function setup(page: Page) {
   const cancellations: unknown[] = [];
   let statusReads = 0;
   let badPdf = false;
+  let failedApproval = "";
+  const approvals: string[] = [];
   await page.route("**/dashboard/api/resume/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/dashboard/api/resume/") statusReads += 1;
@@ -69,18 +71,47 @@ async function setup(page: Page) {
     return route.fulfill({ json: status });
   });
   await page.route("**/dashboard/api/user-info/save/", async (route) => {
-    if (route.request().postDataJSON().confirm_resume) {
-      status.resume_confirmation = true;
-      status.notice_pending = true;
+    const body = route.request().postDataJSON();
+    const section = body.confirm_resume_section ?? body.review_section;
+    if (section) {
+      const saved = body.review_section ? await route.fetch() : undefined;
+      if (saved && !saved.ok()) return route.fulfill({ response: saved });
+      if (section === failedApproval) {
+        failedApproval = "";
+        if (saved) {
+          return route.fulfill({
+            response: saved,
+            json: {
+              ok: true,
+              reviewed_sections: status.reviewed_sections,
+              review_error: "Changes were saved. Profile confirmation is temporarily unavailable.",
+            },
+          });
+        }
+        return route.fulfill({
+          status: 502,
+          json: { error: "Profile confirmation is temporarily unavailable." },
+        });
+      }
+      approvals.push(section);
+      status.reviewed_sections = [...new Set([...(status.reviewed_sections ?? []), section])];
+      status.resume_confirmation = status.reviewed_sections.length === 5;
+      status.notice_pending = status.resume_confirmation;
+      return route.fulfill({ json: { ok: true, reviewed_sections: status.reviewed_sections,
+        resume_confirmation: status.resume_confirmation } });
     }
-    await route.fulfill({ json: { ok: true } });
+    await route.continue();
   });
   await page.goto("/dashboard/");
   return {
     status,
+    approvals,
     submissions,
     cancellations,
     statusReads: () => statusReads,
+    rejectNextApproval: (section: string) => {
+      failedApproval = section;
+    },
     rejectNextPdf: () => {
       badPdf = true;
     },
@@ -92,7 +123,7 @@ test("resume onboarding stages a PDF, survives reload, and unlocks jobs after co
 }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 390, height: 844 });
-  const { status, submissions, cancellations, rejectNextPdf } =
+  const { status, approvals, submissions, cancellations, rejectNextPdf, rejectNextApproval } =
     await setup(page);
   await expect(page.getByRole("heading", { name: "Hello Jane" })).toBeVisible();
   await expect(page.locator(".dashboard-message p strong")).toHaveText([
@@ -239,7 +270,70 @@ test("resume onboarding stages a PDF, survives reload, and unlocks jobs after co
     page.getByRole("heading", { name: "Profile" }),
   ).toBeVisible();
   await expect(page.locator("form.profile-form h1")).toHaveText("Profile");
-  await page.getByRole("button", { name: "Confirm information" }).click();
+  await expect(page.getByText("Review and confirm your information.", { exact: false })).toBeVisible();
+  const personal = page.getByRole("button", { name: "Confirm Personal Information" });
+  await expect(personal).toBeEnabled();
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Jane Reviewed");
+  await expect(personal).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Undo Changes" })).toBeVisible();
+  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
+  const saved = page.getByRole("button", { name: "Changes have been saved", exact: true });
+  await expect(saved).toHaveClass(/green-glass/);
+  await expect(saved).toHaveCount(0);
+  await expect(personal).toHaveCount(0);
+  expect(status.reviewed_sections).toEqual(["personal"]);
+  expect(status.resume_confirmation).toBe(false);
+  await page.reload();
+  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Jane Reviewed");
+  await expect(personal).toHaveCount(0);
+  const education = page.locator(".profile-section").filter({
+    has: page.getByRole("heading", { name: "Education" }),
+  });
+  await education.getByRole("button", { name: "Add degree" }).click();
+  await education.getByRole("button", { name: "Undo Changes" }).click();
+  await education.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(education.getByRole("button", { name: "Confirming…", exact: true })).toBeVisible();
+  const educationConfirmed = education.getByRole("button", { name: "Confirmed", exact: true });
+  await expect(educationConfirmed).toHaveClass(/green-glass/);
+  await expect(educationConfirmed).toHaveCount(0);
+  await expect(education.getByRole("button", { name: "Confirm Education", exact: true })).toHaveCount(0);
+  for (const section of ["Certifications", "Experience", "Skills"]) {
+    const confirm = page.getByRole("button", { name: `Confirm ${section}`, exact: true });
+    if (section === "Certifications") {
+      rejectNextApproval("certifications");
+      const card = page.locator(".profile-section").filter({
+        has: page.getByRole("heading", { name: "Certifications" }),
+      });
+      await card.getByRole("button", { name: "Add certification" }).click();
+      await card.getByRole("textbox", { name: "Certification", exact: true }).fill("Fixture certificate");
+      await card.getByRole("button", { name: "Save Changes", exact: true }).click();
+      const warning = page.locator(".ui-toast__surface[data-tone='warning']");
+      await expect(warning).toContainText("Changes were saved. Profile confirmation is temporarily unavailable.");
+      await expect(card.getByRole("button", { name: "Changes have been saved", exact: true })).toHaveClass(/green-glass/);
+      await expect(card.getByRole("textbox", { name: "Certification", exact: true })).toHaveValue("Fixture certificate");
+      await warning.getByRole("button", { name: "Dismiss notification" }).click();
+      await expect(warning).toHaveCount(0);
+    }
+    if (section === "Skills") {
+      rejectNextApproval("skills");
+      await confirm.click();
+      const notice = page.getByRole("list", { name: "Notifications" }).getByText("We couldn’t verify the confirmation. Please try again.");
+      await expect(notice).toBeVisible();
+      await expect(notice.locator("..")).toHaveAttribute("data-tone", "error");
+      await expect(notice.locator("..")).toHaveClass(/glass-transparent/);
+      await notice.locator("..").getByRole("button", { name: "Dismiss notification" }).click();
+      await expect(notice).toHaveCount(0);
+      expect(status.resume_confirmation).toBe(false);
+    }
+    await confirm.click();
+    const confirmed = page.getByRole("button", { name: "Confirmed", exact: true });
+    await expect(confirmed).toHaveClass(/green-glass/);
+    await expect(confirmed).toHaveCount(0);
+    if (section !== "Skills") expect(status.resume_confirmation).toBe(false);
+  }
+  expect(status.resume_confirmation).toBe(true);
+  expect(approvals).toEqual(["personal", "education", "certifications", "experience", "skills"]);
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Everything is done." }),
@@ -254,6 +348,13 @@ test("resume onboarding stages a PDF, survives reload, and unlocks jobs after co
   await expect(
     page.getByText("Ready when you are. Find your next opportunity with Prof."),
   ).toBeVisible();
+  await page.getByRole("button", { name: /^(Profile|Info’s)$/ }).click();
+  await expect(page.getByRole("button", { name: /^Confirm / })).toHaveCount(0);
+  status.resume_confirmation = false;
+  status.reviewed_sections = [];
+  await expect(page.getByRole("button", { name: /^Confirm / })).toHaveCount(5, { timeout: 10000 });
+  status.resume_confirmation = true;
+  await expect(page.getByRole("button", { name: /^Confirm / })).toHaveCount(0, { timeout: 10000 });
 });
 
 test("written resume survives tab switching and stops offering retry after three attempts", async ({

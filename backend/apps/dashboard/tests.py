@@ -16,6 +16,25 @@ from .views import api_user_info_get, api_user_info_personal_get, api_user_info_
 @override_settings(SUPABASE_URL='https://example.supabase.co', SUPABASE_SERVICE_ROLE_KEY='test-key')
 class PersonalProfileTests(SimpleTestCase):
     @patch('apps.dashboard.views._session')
+    def test_missing_education_rpc_returns_safe_error_code(self, session):
+        session.get.return_value.json.return_value = [{'id': 42}]
+        session.post.return_value.status_code = 404
+        session.post.return_value.json.return_value = {
+            'code': 'PGRST202', 'details': 'private database diagnostic',
+        }
+        request = RequestFactory().post(
+            '/dashboard/api/user-info/save/',
+            {'education_records': [{'start_year': '2020'}]},
+            content_type='application/json',
+        )
+        request.user = SimpleNamespace(is_authenticated=True, email='member@example.com')
+
+        response = api_user_info_save(request)
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(json.loads(response.content), {'code': 'education_save_unavailable'})
+
+    @patch('apps.dashboard.views._session')
     def test_education_save_uses_authenticated_profile_and_preserves_tag_arrays(self, session):
         session.get.return_value.json.return_value = [{'id': 42}]
         session.post.return_value.json.return_value = [

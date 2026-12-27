@@ -7,7 +7,7 @@ import { Icon } from "@/components/icons";
 import { Surface } from "@/components/ui/Surface";
 import { PageLoad } from "@/components/ui/PageLoad";
 import { ToastProvider } from "@/components/ui/motion/ToastProvider";
-import { useToast } from "@/components/ui/motion/useToast";
+import { useToast, type ToastFeedback } from "@/components/ui/motion/useToast";
 import { useNavigationFade } from "@/components/ui/motion/useNavigationFade";
 import { Dialog } from "@/components/ui/Dialog";
 import { GlassButton } from "@/components/ui/GlassButton";
@@ -286,12 +286,14 @@ function InitialMessages() {
   useEffect(() => {
     if (!shown.current) {
       shown.current = true;
-      bootstrap.messages.forEach((m) =>
+      const tones: ToastFeedback["tone"][] = ["error", "warning", "success"];
+      bootstrap.messages.forEach((m) => {
+        const tags = m.tone.split(/\s+/);
         toast({
-          tone: m.tone.includes("error") ? "error" : "success",
+          tone: tones.find((tone) => tags.includes(tone)) ?? "info",
           message: m.message,
-        }),
-      );
+        });
+      });
     }
   }, [toast]);
   return null;

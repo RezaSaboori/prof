@@ -47,7 +47,14 @@ export const MotionToast = forwardRef<HTMLLIElement, MotionToastProps>(
     }, [message]);
 
     useEffect(() => {
-      if (tone === "error" || hovered || focused || !isPresent) return;
+      if (
+        tone === "error" ||
+        tone === "warning" ||
+        hovered ||
+        focused ||
+        !isPresent
+      )
+        return;
       const timeout = window.setTimeout(() => onDismiss(id), 5500);
       return () => window.clearTimeout(timeout);
     }, [focused, hovered, id, isPresent, onDismiss, tone]);
@@ -72,7 +79,7 @@ export const MotionToast = forwardRef<HTMLLIElement, MotionToastProps>(
         }}
       >
         <div
-          className="glass container container_compact_xl ui-toast__surface"
+          className="glass-transparent container container_compact_xl ui-toast__surface"
           data-tone={tone}
         >
           <CardIcon>
@@ -87,7 +94,13 @@ export const MotionToast = forwardRef<HTMLLIElement, MotionToastProps>(
             >
               <circle cx="12" cy="12" r="9" />
               <path
-                d={tone === "success" ? "m8 12 2.5 2.5L16 9" : "M12 8v4m0 4h.01"}
+                d={
+                  tone === "success"
+                    ? "m8 12 2.5 2.5L16 9"
+                    : tone === "info"
+                      ? "M12 8h.01M12 12v4"
+                      : "M12 8v4m0 4h.01"
+                }
               />
             </svg>
           </CardIcon>

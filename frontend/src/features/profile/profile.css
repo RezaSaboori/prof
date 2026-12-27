@@ -54,15 +54,11 @@
   min-inline-size: 0;
   margin-inline: auto;
 }
-.profile-slide__content > h1 {
-  margin: 0;
+.profile-intro {
+  flex: none;
 }
 .profile-slide__content > .profile-section {
   min-block-size: 0;
-}
-.profile-load-error {
-  position: absolute;
-  inset: auto var(--page-gutter-right) var(--spacing-md) auto;
 }
 .profile-pagination {
   position: absolute;
@@ -146,6 +142,12 @@
   display: inline-grid;
   justify-items: center;
 }
+.profile-change-actions .profile-save-button.green-glass {
+  color: var(--black-glass-foreground);
+}
+.dark .profile-change-actions .profile-save-button.green-glass {
+  color: var(--color-gray1);
+}
 .profile-save-button > span {
   grid-area: 1 / 1;
 }
@@ -154,10 +156,6 @@
 }
 .profile-section > .container__footer:has(.profile-change-actions) {
   column-gap: var(--spacing-lg);
-}
-.profile-save-status {
-  order: 2;
-  flex-basis: 100%;
 }
 .profile-section {
   max-block-size: var(--profile-section-limit);
@@ -186,9 +184,7 @@
 .profile-scroll-body::-webkit-scrollbar-track:vertical {
   margin-block: var(--container-radius);
 }
-.profile-scroll-body > *,
-.profile-section > .container__footer,
-.profile-record > .container__footer {
+.profile-scroll-body > * {
   flex: none;
 }
 .profile-section--skills .profile-scroll-body > .ui-tags {
@@ -248,9 +244,6 @@
   }
   .profile-pagination {
     display: none;
-  }
-  .profile-load-error {
-    inset-block-end: var(--profile-dock-clearance);
   }
   .profile-change-actions {
     flex-basis: 100%;

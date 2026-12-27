@@ -276,23 +276,111 @@ class PreprocessingResponseTests(TestCase):
 
 
 class ResumeConfirmationTests(TestCase):
-    @patch('apps.dashboard.views._session.patch')
-    @patch('apps.dashboard.views._session.get')
-    def test_confirmation_and_reviewed_fields_are_saved_in_one_profile_update(self, get, update):
-        user = User.objects.create_user('jane', email='jane@example.com')
-        self.client.force_login(user)
+    def setUp(self):
+        self.user = User.objects.create_user('jane', email='jane@example.com')
+        self.client.force_login(self.user)
         session = self.client.session
         session['site_pin_verified'] = True
         session.save()
-        get.return_value = Mock(ok=True)
-        get.return_value.json.return_value = [{'resume_analysis': True, 'resume_confirmation': False}]
-        update.return_value = Mock(ok=True)
 
-        result = self.client.post('/dashboard/api/user-info/save/',
-                                  {'confirm_resume': True, 'name': 'Jane Doe', 'skills': ['Editing']},
-                                  content_type='application/json')
+    def confirm(self, section):
+        return self.client.post(
+            '/dashboard/api/user-info/save/', {'confirm_resume_section': section},
+            content_type='application/json',
+        )
+
+    @patch.object(resume, 'supabase')
+    @patch.object(resume, 'profile_for')
+    def test_external_confirmation_closes_partial_review_and_reset_starts_fresh(self, profile_for, update):
+        run = ResumeOnboarding.objects.create(user=self.user, reviewed_sections=['personal'])
+        profile = {'id': 42, 'resume_analysis': True, 'resume_confirmation': True}
+        profile_for.return_value = profile
+        self.assertTrue(resume.status(self.user)['resume_confirmation'])
+        run.refresh_from_db()
+        self.assertEqual(run.reviewed_sections, list(resume.REVIEW_SECTIONS))
+
+        profile['resume_confirmation'] = False
+        self.assertEqual(resume.status(self.user)['reviewed_sections'], [])
+        self.assertEqual(self.confirm('education').json()['reviewed_sections'], ['education'])
+        self.assertEqual(resume.status(self.user)['reviewed_sections'], ['education'])
+        update.assert_not_called()
+
+    @patch.object(resume, 'supabase')
+    @patch.object(resume, 'profile_for', return_value={'id': 42, 'resume_analysis': True, 'resume_confirmation': False})
+    def test_first_confirmation_after_reset_ignores_completed_review(self, profile_for, update):
+        ResumeOnboarding.objects.create(user=self.user, reviewed_sections=list(resume.REVIEW_SECTIONS))
+        result = self.confirm('skills').json()
+        self.assertEqual(result['reviewed_sections'], ['skills'])
+        self.assertFalse(result['resume_confirmation'])
+        update.assert_not_called()
+
+    @patch.object(resume, 'supabase')
+    @patch.object(resume, 'profile_for', return_value={'id': 42, 'resume_analysis': True, 'resume_confirmation': False})
+    def test_partial_review_persists_until_all_sections_are_confirmed(self, profile_for, update):
+        update.return_value = [{'id': 42, 'resume_confirmation': True}]
+        for section in resume.REVIEW_SECTIONS[:-1]:
+            result = self.confirm(section)
+            self.assertEqual(result.status_code, 200)
+            self.assertFalse(result.json()['resume_confirmation'])
+        self.assertEqual(
+            resume.status(self.user)['reviewed_sections'], list(resume.REVIEW_SECTIONS[:-1]),
+        )
+        update.assert_not_called()
+        self.assertIsNone(ResumeOnboarding.objects.get(user=self.user).confirmed_at)
+
+        result = self.confirm('skills')
+        self.assertTrue(result.json()['resume_confirmation'])
+        update.assert_called_once_with(
+            'PATCH', 'user_info', params={'id': 'eq.42', 'resume_analysis': 'eq.true'},
+            json={'resume_confirmation': True},
+        )
+        self.assertIsNotNone(ResumeOnboarding.objects.get(user=self.user).confirmed_at)
+
+    @patch.object(resume, 'supabase', side_effect=requests.ConnectionError)
+    @patch.object(resume, 'profile_for', return_value={'id': 42, 'resume_analysis': True, 'resume_confirmation': False})
+    def test_failed_final_write_keeps_previous_confirmations(self, profile_for, update):
+        ResumeOnboarding.objects.create(user=self.user, reviewed_sections=list(resume.REVIEW_SECTIONS[:-1]))
+
+        result = self.confirm('skills')
+
+        self.assertEqual(result.status_code, 502)
+        run = ResumeOnboarding.objects.get(user=self.user)
+        self.assertEqual(run.reviewed_sections, list(resume.REVIEW_SECTIONS[:-1]))
+        self.assertIsNone(run.confirmed_at)
+
+    @patch('apps.dashboard.views._session')
+    @patch.object(resume, 'profile_for', return_value={'id': 42, 'resume_analysis': True, 'resume_confirmation': False})
+    def test_saving_an_edit_confirms_that_section(self, profile_for, supabase_session):
+        ResumeOnboarding.objects.create(user=self.user, reviewed_sections=['personal'])
+        supabase_session.get.return_value.json.return_value = [{'id': 42}]
+        result = self.client.post(
+            '/dashboard/api/user-info/save/',
+            {'review_section': 'skills', 'skills': ['Editing']},
+            content_type='application/json',
+        )
 
         self.assertEqual(result.status_code, 200)
-        self.assertEqual(update.call_args.kwargs['json'],
-                         {'name': 'Jane Doe', 'skills': '["Editing"]', 'resume_confirmation': True})
-        self.assertIsNotNone(ResumeOnboarding.objects.get(user=user).confirmed_at)
+        self.assertEqual(result.json()['reviewed_sections'], ['personal', 'skills'])
+        self.assertFalse(result.json()['resume_confirmation'])
+        self.assertEqual(supabase_session.patch.call_args.kwargs['json'], {'skills': '["Editing"]'})
+
+    @patch('apps.dashboard.views._session')
+    @patch.object(resume, 'supabase', side_effect=requests.ConnectionError)
+    @patch.object(resume, 'profile_for', return_value={'id': 42, 'resume_analysis': True, 'resume_confirmation': False})
+    def test_successful_save_can_retry_final_confirmation_without_resaving(self, profile_for, update, supabase_session):
+        previous = list(resume.REVIEW_SECTIONS[:-1])
+        ResumeOnboarding.objects.create(user=self.user, reviewed_sections=previous)
+        supabase_session.get.return_value.json.return_value = [{'id': 42}]
+
+        result = self.client.post(
+            '/dashboard/api/user-info/save/', {'review_section': 'skills', 'skills': ['Editing']},
+            content_type='application/json',
+        )
+
+        self.assertEqual(result.status_code, 200)
+        self.assertIn('review_error', result.json())
+        self.assertEqual(result.json()['reviewed_sections'], previous)
+        update.side_effect = None
+        update.return_value = [{'id': 42, 'resume_confirmation': True}]
+        self.assertTrue(self.confirm('skills').json()['resume_confirmation'])
+        supabase_session.patch.assert_called_once()

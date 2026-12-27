@@ -17,8 +17,8 @@ BEGIN
     LOOP
         record_id := (education_record->>'id')::bigint;
         IF record_id IS NULL THEN
-            INSERT INTO public.user_educations (user_id)
-            VALUES (profile_id)
+            INSERT INTO public.user_educations (user_id, dedup_key, user_edited)
+            VALUES (profile_id, 'manual:' || gen_random_uuid()::text, true)
             RETURNING id INTO record_id;
         END IF;
 

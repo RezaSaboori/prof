@@ -6,7 +6,7 @@ import { TagInput } from "@/components/ui/TagInput";
 import { revealGroup } from "@/components/ui/motion/groupReveal";
 import { ProfileChangeActions } from "./ProfileChangeActions";
 import { GlassButton } from "@/components/ui/GlassButton";
-import { StatusMessage } from "@/components/ui/StatusMessage";
+import { GlassCard } from "@/components/ui/GlassCard";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useUnsavedChanges } from "@/lib/useUnsavedChanges";
@@ -15,13 +15,28 @@ import { RecordCollection } from "./RecordCollection";
 import { ProfileSection } from "./ProfileSection";
 import type { ResumeOnboarding } from "../dashboard/useResumeOnboarding";
 import "./profile.css";
-const headings = [
-  "Personal Information",
-  "Education",
-  "Certifications",
-  "Experience",
-  "Skills",
-];
+const sectionHeadings = {
+  personal: "Personal Information",
+  education: "Education",
+  certifications: "Certifications",
+  experience: "Experience",
+  skills: "Skills",
+} satisfies Record<ProfileSectionKey, string>;
+const headings = Object.values(sectionHeadings);
+
+function ProfileIntro() {
+  return (
+    <GlassCard
+      variant="container_standard_5xl"
+      className="profile-intro"
+      heading={<h1>Profile</h1>}
+    >
+      <p>
+        Review and confirm your information. You can make changes if needed.
+      </p>
+    </GlassCard>
+  );
+}
 
 export default function ProfilePage({
   resume,
@@ -72,7 +87,7 @@ export default function ProfilePage({
     );
     if (!slide) return;
     const items = slide.querySelectorAll<HTMLElement>(
-      ".profile-slide__content > h1, .profile-section > .container__header, .profile-section .profile-fields > *, .profile-section .ui-tags__chip, .profile-section > .container__footer > button",
+      ".profile-intro, .profile-section > .container__header, .profile-section .profile-fields > *, .profile-section .ui-tags__chip, .profile-section > .container__footer",
     );
     return revealGroup(viewport, items);
   }, [active, loading]);
@@ -108,27 +123,30 @@ export default function ProfilePage({
   const actions = (section: ProfileSectionKey) => {
     const dirty = profile.sectionDirty(section);
     const redo = Boolean(profile.undone[section]);
+    const confirm = !dirty && !redo && profile.canConfirm(section);
     const saving = busy && profile.activeSave === section;
+    const result = profile.results[section];
 
     return (
       <>
         <AnimatePresence initial={false}>
-          {(dirty || redo) && (
+          {(dirty || redo || confirm || result) && (
             <ProfileChangeActions
               key="changes"
+              confirmSection={confirm ? sectionHeadings[section] : undefined}
               redo={redo}
+              showHistory={dirty || redo}
               saving={saving}
+              result={result}
+              onResultEnd={profile.clearResult}
               onUndo={() => profile.toggleUndo(section)}
               onSave={(button) => {
                 const card = button.closest(".profile-section");
-                if (redo) {
-                  profile.confirmUndo(section);
-                  return;
-                }
                 const fields = card?.querySelectorAll<
                   HTMLInputElement | HTMLTextAreaElement
                 >("input, textarea");
                 if (
+                  dirty &&
                   fields &&
                   Array.from(fields).some((field) => !field.reportValidity())
                 )
@@ -138,34 +156,11 @@ export default function ProfilePage({
                     ?.querySelector<HTMLElement>(".profile-scroll-body")
                     ?.focus({ preventScroll: true });
                 }
-                void profile.save(section);
+                void profile.save(section, confirm || redo);
               }}
             />
           )}
         </AnimatePresence>
-        {section === "personal" && profile.needsConfirmation && (
-          <GlassButton
-            color="black"
-            isDisabled={!profile.analysisLoaded}
-            onPress={() => {
-              if (form.current?.reportValidity())
-                void profile.save("personal", true);
-            }}
-          >
-            Confirm information
-          </GlassButton>
-        )}
-        {profile.activeSave === section &&
-          (profile.error || profile.notice) && (
-            <div className="profile-save-status">
-              {profile.error && (
-                <StatusMessage error>{profile.error}</StatusMessage>
-              )}
-              {profile.notice && (
-                <StatusMessage>{profile.notice}</StatusMessage>
-              )}
-            </div>
-          )}
       </>
     );
   };
@@ -187,7 +182,7 @@ export default function ProfilePage({
             <fieldset disabled aria-hidden="true">
               <ProfileSection
                 heading="Personal Information"
-                pageTitle={<h1>Profile</h1>}
+                intro={<ProfileIntro />}
                 loading
               >
                 <Skeleton lines={5} />
@@ -206,7 +201,7 @@ export default function ProfilePage({
           <fieldset disabled={busy || !loaded || profile.resumeProcessing}>
             <ProfileSection
               heading="Personal Information"
-              pageTitle={<h1>Profile</h1>}
+              intro={<ProfileIntro />}
               changes={actions("personal")}
             >
               <div className="profile-fields">
@@ -392,11 +387,6 @@ export default function ProfilePage({
           </svg>
         </GlassButton>
       </nav>
-      {profile.loadFailed && (
-        <div className="profile-load-error">
-          <StatusMessage error>Your profile couldn’t be loaded.</StatusMessage>
-        </div>
-      )}
       <ConfirmDialog
         open={blocker.state === "blocked"}
         title="Unsaved changes"

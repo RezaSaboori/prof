@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { api, csrfToken, errorMessage, post } from "@/lib/api";
 import { useResource } from "@/lib/useResource";
 
@@ -7,6 +7,7 @@ export const maxResumeLength = 50_000;
 export interface ResumeStatus {
   resume_analysis: boolean;
   resume_confirmation: boolean;
+  reviewed_sections?: string[];
   phase:
     | "idle"
     | "draft"
@@ -89,9 +90,15 @@ function uploadPdf(file: File, onProgress: (progress: number) => void) {
   });
 }
 
-export function useResumeOnboarding() {
+export function useResumeOnboarding(profileActive: boolean) {
+  const profileVisible = useRef(profileActive);
+  profileVisible.current = profileActive;
+  const shouldPoll = useCallback(
+    (status?: ResumeStatus) => profileVisible.current || isResumeProcessing(status),
+    [],
+  );
   const resource = useResource<ResumeStatus>(endpoint, 3000, {
-    shouldPoll: isResumeProcessing,
+    shouldPoll,
     attempts: 3,
     timeoutMs: 12000,
   });

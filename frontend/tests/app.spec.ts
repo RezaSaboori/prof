@@ -748,6 +748,10 @@ test("profile drafts survive tab switching and save", async ({ page }) => {
   await addDegree.click();
   const record = education.locator(".container_compact_3xl");
   await expect(record).toBeVisible();
+  const year = record.getByRole("textbox", { name: "Start year" });
+  await expect(year).toHaveAttribute("inputmode", "numeric");
+  await year.fill("2020");
+  await expect(year).toHaveValue("2020");
   const activity = record.getByRole("textbox", { name: "Activities" });
   await expect(activity).toHaveClass(/ui-expandable-input/);
   await activity.fill("Student council");
@@ -787,8 +791,8 @@ test("profile drafts survive tab switching and save", async ({ page }) => {
     .getByRole("button", { name: "Save Changes", exact: true })
     .click();
   await expect(
-    page.getByText("Your information has been saved.", { exact: true }),
-  ).toBeVisible();
+    page.getByRole("button", { name: "Changes have been saved", exact: true }),
+  ).toHaveClass(/green-glass/);
 });
 test("profile slides keep drafts, undo, redo, and saves local to each section", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -857,6 +861,7 @@ test("profile slides keep drafts, undo, redo, and saves local to each section", 
   await expect(redo).toBeFocused();
   await expect(education.getByRole("button", { name: "Save Changes" })).toHaveCount(0);
   await confirm.click();
+  await expect(education.getByRole("button", { name: "Confirmed", exact: true })).toHaveClass(/green-glass/);
   await expect(redo).toHaveCount(0);
   await expect(confirm).toHaveCount(0);
   await add.click();
@@ -890,6 +895,17 @@ test("profile slides keep drafts, undo, redo, and saves local to each section", 
   const save = education.getByRole("button", { name: "Save Changes", exact: true });
   expect((await undo.boundingBox())!.y).toBeGreaterThan((await add.boundingBox())!.y);
   expect((await save.boundingBox())!.width).toBeGreaterThan((await undo.boundingBox())!.width);
+  await page.route("**/dashboard/api/user-info/save/", (route) =>
+    route.fulfill({ status: 503, json: { code: "education_save_unavailable" } }),
+    { times: 1 },
+  );
+  await save.click();
+  const notice = page.locator(".ui-toast__surface[data-tone='error']");
+  await expect(notice).toContainText("Education saving is temporarily unavailable.");
+  await expect(page.locator(".ui-toasts")).toHaveCSS("position", "fixed");
+  await expect(education.getByRole("button", { name: "Remove degree 1" })).toBeVisible();
+  await notice.getByRole("button", { name: "Dismiss notification" }).click();
+  await expect(notice).toHaveCount(0);
   const saving = page.waitForRequest("**/dashboard/api/user-info/save/");
   await save.click();
   expect((await saving).postDataJSON()).toEqual({
@@ -1177,6 +1193,56 @@ test("tab returns and dialog reopens start fresh ordered surface reveals", async
   await expect(open).toBeFocused();
   await open.click();
   await expect(root).toHaveAttribute("data-dialog-reveals", "2");
+});
+
+test("container footers match their shell inset above and below", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const checkInsets = async (footers: ReturnType<typeof page.locator>) => {
+    await expect(footers.first()).toBeVisible();
+    await expect.poll(() => footers.evaluateAll((slots) => slots.flatMap((footer) => {
+      if (!footer.getClientRects().length) return [];
+      let previous = footer.previousElementSibling;
+      while (previous && !previous.getClientRects().length)
+        previous = previous.previousElementSibling;
+      if (!previous) return [];
+      const shell = footer.parentElement!;
+      const box = footer.getBoundingClientRect();
+      const bodyEnd = previous.getBoundingClientRect().bottom;
+      const above = box.top - bodyEnd;
+      const below = shell.getBoundingClientRect().bottom - box.bottom;
+      return Math.abs(above - below) > 1 ? [{ above, below, shell: shell.className }] : [];
+    }))).toEqual([]);
+  };
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/dashboard/");
+    await checkInsets(page.locator(".dashboard-grid .container__footer"));
+    await page.getByRole("button", { name: "Search preferences" }).click();
+    await checkInsets(page.getByRole("dialog", { name: "Search Preferences" }).locator(".container__footer"));
+    await page.goto("/dashboard/jobs/");
+    await checkInsets(page.locator("[data-job-id] .container__footer"));
+    await page.route("**/dashboard/api/user-info/", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        json: {
+          ...await response.json(),
+          education: Array.from({ length: 5 }, () => ({
+            degree: "BSc", institution: "Fixture University", start_year: "2020",
+          })),
+        },
+      });
+    });
+    await page.goto("/dashboard/profile/");
+    const education = page.getByRole("region", { name: "Education fields", exact: true });
+    await expect.poll(() => education.evaluate((body) => body.scrollHeight > body.clientHeight)).toBe(true);
+    await checkInsets(page.locator(".profile-section .container__footer:not(:empty)"));
+    await education.evaluate((body) => { body.scrollTop = body.scrollHeight; });
+    await checkInsets(page.locator(".profile-section .container__footer:not(:empty)"));
+    await page.unroute("**/dashboard/api/user-info/");
+    await page.goto("/");
+    await checkInsets(page.locator(".landing-card .container__footer"));
+  }
 });
 
 test("toast radius follows message wrapping", async ({ page }) => {

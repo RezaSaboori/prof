@@ -75,7 +75,7 @@
     --dashboard-small-card-heading: calc(
       var(--font-size-xl) * var(--line-height-normal)
     );
-    gap: var(--container-padding);
+    --container-slot-gap: var(--container-padding);
     block-size: var(--card-grid-cell-size);
     min-block-size: calc(
       4 * var(--container-padding) +
@@ -150,12 +150,6 @@
   flex: none;
 }
 @media (width > 960px) {
-  .ui-grid-card.dashboard-tips {
-    row-gap: calc(var(--spacing-md) - var(--spacing-xs));
-  }
-  .card_container.ui-grid-card.dashboard-tips:has(> .container__body[data-scroll-needed]) {
-    row-gap: calc(var(--container-padding) - var(--spacing-xs));
-  }
   :is(.dashboard-resume-write__guidance, .dashboard-action-guidance) {
     transition:
       opacity var(--motion-duration-normal) var(--motion-easing-easeOut),
@@ -349,7 +343,7 @@
   gap: var(--spacing-md);
 }
 .dashboard-preference-grid > .ui-grid-card {
-  gap: var(--spacing-sm);
+  --container-slot-gap: var(--spacing-sm);
 }
 .dashboard-preference-grid > .ui-grid-card > .container__header {
   min-block-size: auto;

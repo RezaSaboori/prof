@@ -97,6 +97,10 @@ From `backend/`, backend contracts are covered by `python manage.py test apps.co
 
 React is the sole application UI. Entry HTML lives in `frontend/templates/`, public assets in `frontend/public/`, and imported assets in `frontend/src/assets/`. Django renders the entry shell for session/CSRF bootstrap; no application page templates or legacy scripts/styles are loaded.
 
+### Container footers
+
+Use the shared `.container__footer` slot. The container variant sets its bottom inset and the shared shell matches that inset above the footer. For intentional spacing between the header and body, set `--container-slot-gap` on the shell. Keep footer-specific CSS for the arrangement of its controls. Document any necessary optical or dock-clearance exception.
+
 ### Dashboard grid and cards
 
 `CardGrid` takes maximum `columns` and `mobileColumns` (1–5), `minColumnWidth` (pixels, default 200), an optional `mobileMinColumnWidth` (defaults to `minColumnWidth`), and optional `rowHeight` (default `"column"`). It fits columns to the available content width and accounts for gaps. By default, desktop rows equal one column's width and mobile rows fit their tallest card. A numeric row height or CSS length overrides the fixed row size. Use `growRows` and `mobileGrowRows` to choose content-sized rows at each breakpoint. Search Preferences grows its rows on both and uses the dialog body as its only scrollport.

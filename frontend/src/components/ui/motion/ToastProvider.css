@@ -33,19 +33,24 @@
   pointer-events: none;
 }
 
-.ui-toast__surface.glass {
+.ui-toast__surface.glass-transparent {
+  --toast-accent: var(--color-green);
+  --glass-surface-tint: color-mix(
+    in srgb,
+    var(--toast-accent) 22%,
+    color-mix(in srgb, var(--color-gray1) 92%, transparent)
+  );
   --container-radius: var(--border-radius-pill);
   flex-direction: row;
   gap: var(--spacing-sm);
   padding: var(--spacing-sm);
   align-items: center;
-  background-color: color-mix(in srgb, var(--color-gray1) 82%, transparent);
   color: var(--color-gray12);
   font-family: var(--font-family-control);
   font-size: var(--font-size-sm);
 }
 
-.ui-toast__surface.glass[data-multiline] {
+.ui-toast__surface.glass-transparent[data-multiline] {
   --container-radius: var(--border-radius-2xl);
 }
 
@@ -62,10 +67,16 @@
 .ui-toast__icon {
   inline-size: calc(var(--button-height-compact) - var(--spacing-xs));
   block-size: calc(var(--button-height-compact) - var(--spacing-xs));
-  color: var(--color-green);
+  color: var(--toast-accent);
 }
-.ui-toast__surface[data-tone="error"] .ui-toast__icon {
-  color: var(--color-red);
+.ui-toast__surface.glass-transparent[data-tone="error"] {
+  --toast-accent: var(--color-red);
+}
+.ui-toast__surface.glass-transparent[data-tone="warning"] {
+  --toast-accent: var(--color-orange);
+}
+.ui-toast__surface.glass-transparent[data-tone="info"] {
+  --toast-accent: var(--color-blue);
 }
 
 .ui-toast__close.ui-glass-icon-button {

@@ -10,7 +10,7 @@
 }
 
 .ui-grid-card {
-  gap: var(--spacing-md);
+  --container-slot-gap: var(--spacing-md);
   grid-column: span min(var(--card-size), var(--card-grid-columns));
   min-block-size: 0;
   block-size: 100%;
@@ -38,13 +38,6 @@
 .ui-grid-card > .container__body[data-scroll-needed] {
   --container-scroll-clearance: var(--spacing-2xl);
   overflow: auto;
-}
-
-.ui-grid-card > .container__footer {
-  flex: none;
-  margin-block-start: auto;
-  flex-wrap: wrap;
-  gap: var(--card-footer-gap);
 }
 
 .ui-grid-card > .container__footer > * {

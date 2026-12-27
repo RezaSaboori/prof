@@ -36,11 +36,6 @@ type RecordField = {
   | { type: "tags"; addLabel: string }
   | { type?: "date" | "number" | "degree" | "year" | "graduation" }
 );
-const latestYear = new Date().getFullYear() + 10;
-const years = Array.from({ length: latestYear - 1899 }, (_, i) => {
-  const year = String(latestYear - i);
-  return { label: year, value: year };
-});
 const graduationOptions = [
   { label: "Unspecified", value: "unset" },
   { label: "Graduated", value: "yes" },
@@ -170,24 +165,16 @@ export function RecordCollection<T extends object>({
                             onChange={update}
                           />
                         ) : field.type === "year" ? (
-                          <SelectInput
+                          <SingleLineInput
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]{4}"
+                            maxLength={4}
+                            placeholder="YYYY"
                             disabled={disabled}
-                            options={[
-                              { label: "Unspecified", value: "unset" },
-                              ...(value &&
-                              !years.some((year) => year.value === value)
-                                ? [
-                                    {
-                                      label: String(value),
-                                      value: String(value),
-                                    },
-                                  ]
-                                : []),
-                              ...years,
-                            ]}
-                            value={String(value ?? "unset")}
-                            onChange={(year) =>
-                              update(year === "unset" ? null : year)
+                            value={String(value ?? "")}
+                            onChange={(event) =>
+                              update(event.target.value || null)
                             }
                           />
                         ) : field.type === "graduation" ? (
