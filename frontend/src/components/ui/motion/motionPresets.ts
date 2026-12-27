@@ -8,6 +8,7 @@ export const motionSettle: Transition = {
 };
 const easeOut = [0.2, 0.8, 0.2, 1] as const;
 export const motionEasing = `cubic-bezier(${easeOut.join(",")})`;
+export const motionItemStaggerMs = 46;
 export const dialogResizeDuration = 0.24;
 const clearOptics = "blur(0px) brightness(1)";
 

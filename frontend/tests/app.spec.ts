@@ -668,7 +668,7 @@ test("profile edits table-backed education cards in API order", async ({ page })
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 540 });
     await expect.poll(() => education.evaluate((section) => {
-      const gap = parseFloat(getComputedStyle(section.parentElement!).rowGap);
+      const gap = parseFloat(getComputedStyle(section).getPropertyValue("--profile-section-gap"));
       const dock = document.querySelector<HTMLElement>(".prof-sidebar")!;
       const dockInset = parseFloat(getComputedStyle(dock).insetBlockEnd);
       const dockAllowance = innerWidth <= 960
@@ -703,12 +703,19 @@ test("profile edits table-backed education cards in API order", async ({ page })
   }
   await page.setViewportSize({ width: 390, height: 540 });
   await expect.poll(() => cards.first().evaluate((card) => {
-    const body = card.querySelector(".container__body")!.getBoundingClientRect();
+    const scrollport = card.querySelector(".container__body")!;
+    const body = scrollport.getBoundingClientRect();
+    const bodyStyle = getComputedStyle(scrollport);
+    const startClearance = parseFloat(bodyStyle.paddingBlockStart);
+    const endClearance = parseFloat(bodyStyle.paddingBlockEnd);
     const footer = card.querySelector("footer")!.getBoundingClientRect();
     const bounds = card.getBoundingClientRect();
     const inset = parseFloat(getComputedStyle(card).paddingBottom);
-    return [body.top - bounds.top, footer.top - body.bottom, bounds.bottom - footer.bottom]
-      .every((gap) => Math.abs(gap - inset) <= 1);
+    return startClearance > 0 && endClearance > 0 && [
+      body.top + startClearance - bounds.top,
+      footer.top - (body.bottom - endClearance),
+      bounds.bottom - footer.bottom,
+    ].every((gap) => Math.abs(gap - inset) <= 1);
   })).toBe(true);
   await expect(cards.nth(0).getByRole("textbox", { name: "Institution" })).toHaveValue("Cedar Ridge");
   await expect(cards.nth(1).getByText("Graduated", { exact: true })).toBeVisible();
@@ -784,6 +791,118 @@ test("profile drafts survive tab switching and save", async ({ page }) => {
   await expect(
     page.getByText("Your information has been saved.", { exact: true }),
   ).toBeVisible();
+});
+test("profile slides keep drafts, undo, redo, and saves local to each section", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/dashboard/profile/");
+  const pagination = page.getByRole("navigation", { name: "Profile sections" });
+  const personal = page.locator(".profile-section").filter({
+    has: page.getByRole("heading", { name: "Personal Information" }),
+  });
+  const education = page.locator(".profile-section").filter({
+    has: page.getByRole("heading", { name: "Education" }),
+  });
+  const name = personal.getByRole("textbox", { name: "Name", exact: true });
+  await expect(name).toHaveValue("Jane Doe");
+  const previous = pagination.getByRole("button", { name: "Previous profile section" });
+  const next = pagination.getByRole("button", { name: "Next profile section" });
+  const dots = pagination.locator(".profile-pagination__dots");
+  const dotRail = (await dots.boundingBox())!;
+  expect((await previous.boundingBox())!.width).toBeCloseTo(dotRail.width);
+  expect((await next.boundingBox())!.width).toBeCloseTo(dotRail.width);
+  const dotBounds = await dots.locator("button > span").evaluateAll((spans) =>
+    spans.map((span) => span.getBoundingClientRect().toJSON()),
+  );
+  const [firstDot, secondDot] = dotBounds;
+  const horizontalInset = firstDot.left - dotRail.x;
+  expect(firstDot.top - dotRail.y).toBeCloseTo(horizontalInset);
+  expect(dotRail.y + dotRail.height - dotBounds.at(-1).bottom).toBeCloseTo(horizontalInset);
+  expect(secondDot.top - firstDot.bottom).toBeCloseTo(8);
+  await previous.click();
+  await expect(pagination.getByRole("button", { name: "Skills" })).toHaveAttribute("aria-current", "true");
+  await next.click();
+  await expect(pagination.getByRole("button", { name: "Personal Information" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("button", { name: "Save Changes" })).toHaveCount(0);
+  await name.fill("Jane Updated");
+  await expect(personal.getByRole("button", { name: "Save Changes" })).toHaveClass(/black_glass/);
+  const viewport = (await page.locator(".profile-form").boundingBox())!;
+  expect(viewport.x).toBe(0);
+  expect(viewport.width).toBe(1440);
+  const sidebar = (await page.locator(".prof-sidebar").boundingBox())!;
+  await page.mouse.move(sidebar.x + sidebar.width / 2, sidebar.y + sidebar.height / 2);
+  await page.mouse.wheel(0, viewport.height);
+  await expect(pagination.getByRole("button", { name: "Education" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("heading", { name: "Profile", exact: true })).not.toBeInViewport();
+  const add = education.getByRole("button", { name: "Add degree" });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await add.click();
+  const undo = education.getByRole("button", { name: "Undo Changes" });
+  await expect(undo).toHaveClass(/\bglass\b/);
+  expect((await undo.boundingBox())!.x).toBeGreaterThan((await add.boundingBox())!.x);
+  const faces = await education.evaluateHandle((card) => {
+    let maximum = 0;
+    const countFaces = () => {
+      for (const slot of card.querySelectorAll(".profile-change-face")) {
+        maximum = Math.max(maximum, slot.childElementCount);
+      }
+    };
+    const observer = new MutationObserver(countFaces);
+    observer.observe(card, { childList: true, subtree: true });
+    countFaces();
+    return { finish: () => { observer.disconnect(); return maximum; } };
+  });
+  await undo.click();
+  await expect(education.getByRole("button", { name: "Remove degree 1" })).toHaveCount(0);
+  const redo = education.getByRole("button", { name: "Redo Changes" });
+  const confirm = education.getByRole("button", { name: "Confirm", exact: true });
+  await expect(redo).toBeFocused();
+  await expect(education.getByRole("button", { name: "Save Changes" })).toHaveCount(0);
+  await confirm.click();
+  await expect(redo).toHaveCount(0);
+  await expect(confirm).toHaveCount(0);
+  await add.click();
+  await undo.click();
+  await expect(confirm).toBeVisible();
+  await add.click();
+  await expect(undo).toBeVisible();
+  await expect(confirm).toHaveCount(0);
+  await undo.click();
+  await redo.click();
+  await expect(confirm).toHaveCount(0);
+  await expect(undo).toBeFocused();
+  await expect(education.getByRole("button", { name: "Remove degree 1" })).toBeVisible();
+  await expect(education.locator(".profile-save-button .profile-change-face__content")).toHaveText("Save Changes");
+  expect(await faces.evaluate((tracker) => tracker.finish())).toBe(1);
+  await faces.dispose();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const card = (await education.boundingBox())!;
+  expect(card.y).toBeGreaterThan(0);
+  expect(card.y + card.height).toBeLessThan(900);
+  expect(card.x).toBeGreaterThan(sidebar.x + sidebar.width);
+  expect(card.x + card.width).toBeLessThan((await pagination.boundingBox())!.x);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(pagination).toBeHidden();
+  await page.locator(".profile-form").evaluate((form) => { form.scrollTop = 0; });
+  await expect.poll(async () => {
+    const preview = (await education.boundingBox())!;
+    const dock = (await page.locator(".prof-sidebar").boundingBox())!;
+    return dock.y - preview.y;
+  }).toBeCloseTo(16, 0);
+  const save = education.getByRole("button", { name: "Save Changes", exact: true });
+  expect((await undo.boundingBox())!.y).toBeGreaterThan((await add.boundingBox())!.y);
+  expect((await save.boundingBox())!.width).toBeGreaterThan((await undo.boundingBox())!.width);
+  const saving = page.waitForRequest("**/dashboard/api/user-info/save/");
+  await save.click();
+  expect((await saving).postDataJSON()).toEqual({
+    education_records: [expect.objectContaining({ degree: "" })],
+    removed_education_ids: [],
+  });
+  await expect(save).toHaveCount(0);
+  await expect(undo).toHaveCount(0);
+  await page.locator(".profile-form").evaluate((form) => { form.scrollTop = 0; });
+  await expect(name).toHaveValue("Jane Updated");
+  await expect(personal.getByRole("button", { name: "Save Changes" })).toBeVisible();
 });
 test("PIN and API failures retain server gates", async ({ page, context }) => {
   await context.clearCookies();
@@ -1147,9 +1266,9 @@ test("shared shell fills the viewport and keeps navigation in place", async ({
   await expect(page.locator(".prof-sidebar")).toHaveCSS("position", "fixed");
   const desktopProfile = page
     .getByRole("navigation", { name: "Dashboard navigation" })
-    .getByRole("button", { name: "Info’s", exact: true });
+    .getByRole("button", { name: "Profile", exact: true });
   const desktopIcon = (await desktopProfile.locator("svg").boundingBox())!;
-  const desktopLabel = (await desktopProfile.getByText("Info’s", { exact: true }).boundingBox())!;
+  const desktopLabel = (await desktopProfile.getByText("Profile", { exact: true }).boundingBox())!;
   expect(desktopIcon.x + desktopIcon.width).toBeLessThan(desktopLabel.x);
   await expect(page.getByRole("button", { name: "Sign out" }).getByText("Sign out")).toBeVisible();
   await expect(

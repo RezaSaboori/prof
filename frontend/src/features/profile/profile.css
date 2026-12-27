@@ -1,21 +1,169 @@
+.profile-page {
+  --profile-rail-inset: max(var(--spacing-md), env(safe-area-inset-right));
+  --profile-rail-padding: var(--spacing-sm);
+  --profile-rail-width: calc(
+    var(--control-height) + var(--spacing-sm) + 2 * var(--profile-rail-padding)
+  );
+  --profile-rail-dot: calc(var(--spacing-md) - var(--spacing-xs));
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+/* glass-layout-clip: The slide viewport owns vertical scrolling, with inset
+   clearance for card paint and room beside the cards for pagination. */
+.profile-form {
+  block-size: 100%;
+  container-type: size;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
 .profile-form > fieldset {
   --profile-section-gap: var(--spacing-xl);
-  --profile-section-limit: calc(100vh - 2 * var(--profile-section-gap));
+  --profile-section-limit: calc(100cqh - 2 * var(--profile-section-gap));
   display: flex;
   flex-direction: column;
-  gap: var(--profile-section-gap);
   border: none;
   padding: 0;
   margin: 0;
   min-inline-size: 0;
+}
+.profile-slide {
+  display: grid;
+  align-items: safe center;
+  min-block-size: 100cqh;
+  min-inline-size: 0;
+  padding-block: var(--profile-section-gap);
+  padding-inline-start: calc(var(--sidebar-offset) + var(--page-gutter-left));
+  padding-inline-end: calc(
+    var(--profile-rail-inset) + var(--profile-rail-width) +
+      var(--page-gutter-right)
+  );
+  scroll-snap-align: start;
+}
+.profile-slide__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  inline-size: 100%;
+  max-inline-size: var(--page-max-width);
+  max-block-size: var(--profile-section-limit);
+  min-inline-size: 0;
+  margin-inline: auto;
+}
+.profile-slide__content > h1 {
+  margin: 0;
+}
+.profile-slide__content > .profile-section {
+  min-block-size: 0;
+}
+.profile-load-error {
+  position: absolute;
+  inset: auto var(--page-gutter-right) var(--spacing-md) auto;
+}
+.profile-pagination {
+  position: absolute;
+  inset-inline-end: var(--profile-rail-inset);
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  display: grid;
+  justify-items: center;
+  gap: var(--spacing-sm);
+  z-index: 2;
+}
+.profile-pagination__dots {
+  display: grid;
+  inline-size: var(--profile-rail-width);
+  padding-inline: var(--profile-rail-padding);
+  /* Include the space between the first and last dots and their button edges. */
+  padding-block: calc(
+    (var(--profile-rail-width) - var(--profile-rail-dot)) / 2 -
+      var(--spacing-xs)
+  );
+  border-radius: var(--border-radius-pill);
+}
+.profile-pagination > .ui-glass-button {
+  --glass-button-size: var(--profile-rail-width);
+}
+.profile-pagination > .ui-glass-button > svg {
+  inline-size: calc(var(--button-icon-size) + var(--spacing-xs));
+  block-size: calc(var(--button-icon-size) + var(--spacing-xs));
+}
+.profile-pagination__dots > button {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: calc(var(--profile-rail-dot) + 2 * var(--spacing-xs));
+  border-radius: var(--border-radius-pill);
+  cursor: pointer;
+}
+.profile-pagination__dots > button > span {
+  inline-size: var(--profile-rail-dot);
+  block-size: var(--profile-rail-dot);
+  border-radius: var(--border-radius-pill);
+  background-color: var(--color-gray6);
+  transition: background-color var(--motion-duration-fast)
+    var(--motion-easing-settle);
+}
+.profile-pagination__dots > button[aria-current] > span {
+  background-color: var(--color-gray12);
+}
+.profile-change-actions {
+  display: flex;
+  gap: var(--spacing-sm);
+  margin-inline-start: auto;
+  order: 1;
+}
+.profile-change-action {
+  --profile-action-reveal: 1;
+  opacity: var(--profile-action-reveal);
+}
+.profile-change-actions:not([data-reduced-motion]) .profile-change-action {
+  scale: calc(0.96 + 0.04 * var(--profile-action-reveal));
+  translate: 0 calc(4px * (1 - var(--profile-action-reveal)));
+}
+.profile-change-action:has(:focus-visible) {
+  --profile-action-reveal: 1 !important;
+}
+.profile-change-face {
+  display: inline-flex;
+  justify-content: center;
+}
+.profile-change-face__content {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.profile-change-actions:not([data-reduced-motion]) .profile-change-face {
+  --profile-action-optics: max(0, 1 - 1.4 * var(--profile-action-reveal));
+  filter: blur(calc(3px * var(--profile-action-optics)))
+    brightness(calc(1 + 0.16 * var(--profile-action-optics)));
+}
+.profile-change-actions .profile-save-button {
+  display: inline-grid;
+  justify-items: center;
+}
+.profile-save-button > span {
+  grid-area: 1 / 1;
+}
+.profile-save-button__sizer {
+  visibility: hidden;
+}
+.profile-section > .container__footer:has(.profile-change-actions) {
+  column-gap: var(--spacing-lg);
+}
+.profile-save-status {
+  order: 2;
+  flex-basis: 100%;
 }
 .profile-section {
   max-block-size: var(--profile-section-limit);
 }
 .profile-section > .profile-scroll-body {
   --profile-record-limit: calc(
-    var(--profile-section-limit) - var(--profile-section-slot-height, 0px) -
-      4 * var(--container-padding)
+    var(--profile-section-limit) - var(--profile-section-slot-height, 0px) - 4 *
+      var(--container-padding)
   );
 }
 .profile-record {
@@ -26,7 +174,7 @@
 }
 /* glass-layout-clip: Scroll fields and record stacks while the padded viewport clears focus rings and keeps action slots available. */
 .profile-scroll-body {
-  --container-scroll-clearance: var(--spacing-md);
+  --container-scroll-clearance: var(--spacing-lg);
   min-block-size: 0;
   overflow: auto;
 }
@@ -62,17 +210,67 @@
   gap: var(--spacing-lg);
 }
 @media (max-width: 960px) {
+  .profile-page {
+    --profile-dock-clearance: calc(
+      var(--navigation-island-height) + var(--navigation-island-bottom-inset)
+    );
+  }
+  .profile-form {
+    scroll-snap-type: y proximity;
+    scroll-padding-block-start: env(safe-area-inset-top);
+  }
+  .profile-slide {
+    /* Leave one spacing step of the next card visible above the dock. */
+    min-block-size: calc(
+      100cqh - var(--profile-dock-clearance) - 2 * var(--spacing-md) -
+        env(safe-area-inset-top)
+    );
+    align-items: start;
+    padding-block: var(--spacing-md);
+    padding-inline: var(--page-gutter-left) var(--page-gutter-right);
+  }
+  .profile-slide:first-child {
+    padding-block-start: calc(var(--spacing-md) + env(safe-area-inset-top));
+  }
+  .profile-slide:last-child {
+    min-block-size: calc(100cqh - env(safe-area-inset-top));
+    padding-block-end: calc(var(--profile-dock-clearance) + var(--spacing-lg));
+  }
+  .profile-pagination {
+    display: none;
+  }
+  .profile-load-error {
+    inset-block-end: var(--profile-dock-clearance);
+  }
+  .profile-change-actions {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+  .profile-save-action {
+    flex: 1;
+  }
+  .profile-save-action > .profile-save-button {
+    inline-size: 100%;
+  }
+  .profile-section > .container__footer:has(.profile-change-actions) {
+    row-gap: var(--spacing-md);
+  }
   .profile-record > .container__footer > button {
     inline-size: 100%;
   }
   .profile-form > fieldset {
     --profile-section-limit: calc(
-      100vh - 2 * var(--profile-section-gap) - var(--navigation-island-height) -
-        2 * var(--navigation-island-bottom-inset)
+      100cqh - 2 * var(--profile-section-gap) - var(--profile-dock-clearance) -
+        var(--navigation-island-bottom-inset) - env(safe-area-inset-top)
     );
   }
   .profile-fields,
   .profile-upload-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-pagination__dots > button > span {
+    transition: none;
   }
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useDashboardSearch } from "../dashboard/DashboardSearchContext";
 import { useResource } from "@/lib/useResource";
 import { GlassButton } from "@/components/ui/GlassButton";
+import { GlassCard } from "@/components/ui/GlassCard";
 import { SelectInput } from "@/components/ui/inputs/SelectInput";
 import { StatusMessage } from "@/components/ui/StatusMessage";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -137,7 +138,6 @@ export default function JobsPage({ active = true }: { active?: boolean }) {
           />
         </div>
       )}
-      {resource.pending && !resource.data && <Skeleton label="Loading jobs" />}
       {resource.error && (
         <>
           <StatusMessage error>{resource.error}</StatusMessage>
@@ -152,6 +152,25 @@ export default function JobsPage({ active = true }: { active?: boolean }) {
         </StatusMessage>
       )}
       <div className="jobs-results" ref={results}>
+        {resource.pending && !resource.data && (
+          <>
+            <span className="sr-only" role="status">Loading jobs</span>
+            <JobMasonry sort={sort}>
+              {[0, 1].map((index) => (
+                <div key={index} aria-hidden="true">
+                  <GlassCard
+                    variant="container_compact_6xl"
+                    className="prof-job"
+                    heading={<Skeleton lines={2} />}
+                    footer={<Skeleton lines={1} />}
+                  >
+                    <Skeleton lines={4} />
+                  </GlassCard>
+                </div>
+              ))}
+            </JobMasonry>
+          </>
+        )}
         {available.length > 0 && (
           <JobMasonry sort={sort}>{available.map(renderCard)}</JobMasonry>
         )}

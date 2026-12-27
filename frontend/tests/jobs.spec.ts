@@ -26,9 +26,14 @@ test("job cards preserve layout, disclosures, details, and document composers", 
     { ...jobs[1], id: 45, title: "Fourth job", score: 70, salary: "$250k" },
     { ...jobs[1], id: 46, title: "Past job", is_available: false },
   );
-  await page.route(/\/dashboard\/api\/jobs\/\?/, (route) =>
-    route.fulfill({ json: { jobs } }),
-  );
+  let releaseJobs!: () => void;
+  const jobsReady = new Promise<void>((resolve) => {
+    releaseJobs = resolve;
+  });
+  await page.route(/\/dashboard\/api\/jobs\/\?/, async (route) => {
+    await jobsReady;
+    await route.fulfill({ json: { jobs } });
+  });
   await page.route("**/dashboard/api/jobs/decline/", async (route) => {
     jobs[1].paid = 2;
     await route.fulfill({ json: { ok: true } });
@@ -36,6 +41,13 @@ test("job cards preserve layout, disclosures, details, and document composers", 
 
   await page.setViewportSize({ width: 1920, height: 900 });
   await page.goto("/dashboard/jobs/");
+  try {
+    await expect(page.getByRole("heading", { name: "Your Jobs" })).toBeVisible();
+    await expect(page.locator(".jobs-grid .prof-job .container__body .ui-skeleton"))
+      .toHaveCount(2);
+  } finally {
+    releaseJobs();
+  }
   const card = page.locator("[data-job-id='42']");
   const second = page.locator("[data-job-id='43']");
   const below = page.locator("[data-job-id='44']");

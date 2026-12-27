@@ -173,8 +173,25 @@ svg {
   .ui-inline {
     flex-wrap: wrap;
   }
-  .ui-input-field {
-    font-size: max(16px, var(--font-size-control));
+}
+@media (max-width: 960px), (pointer: coarse) {
+  /* iOS Safari can zoom on focus below 16px. Override compact component sizes. */
+  input:not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"],
+    [type="color"],
+    [type="file"],
+    [type="hidden"],
+    [type="button"],
+    [type="reset"],
+    [type="submit"],
+    [type="image"]
+  ),
+  textarea,
+  select,
+  [contenteditable]:not([contenteditable="false"]) {
+    font-size: max(16px, 1em) !important;
   }
 }
 @media (prefers-reduced-motion: reduce) {

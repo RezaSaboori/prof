@@ -125,6 +125,15 @@
   min-block-size: 0;
   gap: var(--spacing-md);
 }
+@media (width > 960px) {
+  .prof-sidebar:has(.prof-profile[aria-current="page"]) {
+    pointer-events: none;
+  }
+  .prof-sidebar:has(.prof-profile[aria-current="page"])
+    :is(.prof-navigation, .prof-signout) {
+    pointer-events: auto;
+  }
+}
 .prof-sidebar__title {
   margin: 0;
   padding: var(--spacing-md);

@@ -150,6 +150,12 @@
   flex: none;
 }
 @media (width > 960px) {
+  .ui-grid-card.dashboard-tips {
+    row-gap: calc(var(--spacing-md) - var(--spacing-xs));
+  }
+  .card_container.ui-grid-card.dashboard-tips:has(> .container__body[data-scroll-needed]) {
+    row-gap: calc(var(--container-padding) - var(--spacing-xs));
+  }
   :is(.dashboard-resume-write__guidance, .dashboard-action-guidance) {
     transition:
       opacity var(--motion-duration-normal) var(--motion-easing-easeOut),

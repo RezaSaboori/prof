@@ -85,7 +85,7 @@
   );
 }
 
-/* Enlarge the scrollport without moving its content or changing its layout size. */
+/* Let shadows paint into the surrounding gaps while preserving the content inset. */
 .container-scroll-pad {
   --container-scroll-clearance: 0px;
   --container-scroll-block-clearance: min(
@@ -111,12 +111,6 @@
       var(--container-scroll-block-clearance) +
       var(--container-scroll-block-end-clearance)
   );
-}
-
-/* A card body borrows inline paint room only. Its clip stays inside the slot gaps. */
-:where(.container, .card_container, .modal_container)
-  > .container__body.container-scroll-pad {
-  --container-scroll-block-gap: 0px;
 }
 
 /* Compact card layouts restore the shell's slot spacing when their body scrolls. */

@@ -326,11 +326,18 @@ test("long body scrolls independently and footer submits the selected body form"
   await expect(body).toHaveAttribute("data-scroll-needed", "");
   const slotSpacing = await action.evaluate((card) => {
     const header = card.querySelector("header")!.getBoundingClientRect();
-    const body = card.querySelector(".container__body")!.getBoundingClientRect();
+    const scrollport = card.querySelector(".container__body")!;
+    const body = scrollport.getBoundingClientRect();
+    const bodyStyle = getComputedStyle(scrollport);
+    const startClearance = parseFloat(bodyStyle.paddingBlockStart);
+    const endClearance = parseFloat(bodyStyle.paddingBlockEnd);
     const footer = card.querySelector("footer")!.getBoundingClientRect();
     const padding = parseFloat(getComputedStyle(card).paddingBottom);
-    return [body.top - header.bottom, footer.top - body.bottom, card.getBoundingClientRect().bottom - footer.bottom]
-      .every((gap) => Math.abs(gap - padding) <= 1);
+    return startClearance > 0 && endClearance > 0 && [
+      body.top + startClearance - header.bottom,
+      footer.top - (body.bottom - endClearance),
+      card.getBoundingClientRect().bottom - footer.bottom,
+    ].every((gap) => Math.abs(gap - padding) <= 1);
   });
   expect(slotSpacing).toBe(true);
   await body.focus();

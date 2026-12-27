@@ -40,6 +40,7 @@
   font-size: var(--font-size-control-xs);
   font-weight: var(--font-weight-control-label);
   line-height: var(--line-height-normal);
+  cursor: default;
 }
 
 .ui-tags__label {

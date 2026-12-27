@@ -5,6 +5,22 @@ import {
   isResumeProcessing,
   type ResumeOnboarding,
 } from "../dashboard/useResumeOnboarding";
+const sectionFields = {
+  personal: ["name", "phone", "linkedin", "email", "location"],
+  education: ["education"],
+  certifications: ["certifications"],
+  experience: ["experience"],
+  skills: ["skills"],
+} satisfies Record<string, (keyof Profile)[]>;
+
+export type ProfileSectionKey = keyof typeof sectionFields;
+
+function sectionValues(profile: Profile, section: ProfileSectionKey) {
+  return Object.fromEntries(
+    sectionFields[section].map((key) => [key, profile[key]]),
+  ) as Partial<Profile>;
+}
+
 export function useProfile(resume: ResumeOnboarding) {
   const [value, setValue] = useState<Profile>(emptyProfile),
     [saved, setSaved] = useState<Profile>(emptyProfile),
@@ -12,7 +28,11 @@ export function useProfile(resume: ResumeOnboarding) {
     [loadFailed, setLoadFailed] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [notice, setNotice] = useState("");
+    [notice, setNotice] = useState(""),
+    [activeSave, setActiveSave] = useState<ProfileSectionKey>("personal"),
+    [undone, setUndone] = useState<
+      Partial<Record<ProfileSectionKey, Partial<Profile>>>
+    >({});
   const controller = useRef<AbortController>(),
     lock = useRef(false);
   const dirty = JSON.stringify(value) !== JSON.stringify(saved);
@@ -70,6 +90,7 @@ export function useProfile(resume: ResumeOnboarding) {
             : profile,
         );
         setSaved(profile);
+        setUndone({});
         setLoaded(true);
         if (forReview) setAnalysisLoaded(true);
       }
@@ -85,19 +106,58 @@ export function useProfile(resume: ResumeOnboarding) {
   useEffect(() => {
     if (needsConfirmation && !analysisLoaded) void load(true);
   }, [needsConfirmation, analysisLoaded, load]);
-  const save = async () => {
-    if (lock.current || !loaded || (needsConfirmation && !analysisLoaded))
+  const sectionDirty = (section: ProfileSectionKey) =>
+    JSON.stringify(sectionValues(value, section)) !==
+    JSON.stringify(sectionValues(saved, section));
+
+  const confirmUndo = (section: ProfileSectionKey) => {
+    setUndone((current) => ({ ...current, [section]: undefined }));
+  };
+
+  const update = (section: ProfileSectionKey, fields: Partial<Profile>) => {
+    setValue((current) => ({ ...current, ...fields }));
+    confirmUndo(section);
+  };
+
+  const toggleUndo = (section: ProfileSectionKey) => {
+    if (undone[section]) {
+      update(section, undone[section]);
+    } else {
+      setUndone((current) => ({
+        ...current,
+        [section]: sectionValues(value, section),
+      }));
+      setValue((current) => ({ ...current, ...sectionValues(saved, section) }));
+    }
+  };
+
+  const save = async (section: ProfileSectionKey, confirm = false) => {
+    if (
+      lock.current ||
+      !loaded ||
+      resumeProcessing ||
+      (confirm ? !needsConfirmation || !analysisLoaded : !sectionDirty(section))
+    )
       return;
     lock.current = true;
     setBusy(true);
+    setActiveSave(section);
     setError("");
     setNotice("");
     try {
-      const { education_from_table, education, ...fields } = value;
-      const educationChanged = JSON.stringify(education) !== JSON.stringify(saved.education);
+      const { education_from_table, education, ...allFields } = value;
+      const fields = confirm
+        ? allFields
+        : section === "education"
+          ? {}
+          : sectionValues(value, section);
+      const educationChanged =
+        (confirm || section === "education") && sectionDirty("education");
       const currentIds = new Set(education.map(({ id }) => id));
       const removedIds = education_from_table
-        ? saved.education.flatMap(({ id }) => id != null && !currentIds.has(id) ? [id] : [])
+        ? saved.education.flatMap(({ id }) =>
+            id != null && !currentIds.has(id) ? [id] : [],
+          )
         : [];
       const payload = educationChanged
         ? {
@@ -110,15 +170,21 @@ export function useProfile(resume: ResumeOnboarding) {
         : fields;
       const response = await post<{ education?: Education[] }>(
         "/dashboard/api/user-info/save/",
-        needsConfirmation ? { ...payload, confirm_resume: true } : payload,
+        confirm ? { ...payload, confirm_resume: true } : payload,
       );
+      const committed = confirm ? value : sectionValues(value, section);
       const updated = response.education
-        ? { ...value, education: response.education, education_from_table: true }
-        : value;
-      setValue(updated);
-      setSaved(updated);
+        ? {
+            ...committed,
+            education: response.education,
+            education_from_table: true,
+          }
+        : committed;
+      setValue((current) => ({ ...current, ...updated }));
+      setSaved((current) => ({ ...current, ...updated }));
+      if (confirm) setUndone({});
       setNotice(
-        needsConfirmation
+        confirm
           ? "Your information is confirmed."
           : "Your information has been saved.",
       );
@@ -135,8 +201,12 @@ export function useProfile(resume: ResumeOnboarding) {
     analysisLoaded,
     resumeProcessing,
     value,
-    setValue,
-    saved,
+    update,
+    sectionDirty,
+    undone,
+    confirmUndo,
+    toggleUndo,
+    activeSave,
     loaded,
     loadFailed,
     error,

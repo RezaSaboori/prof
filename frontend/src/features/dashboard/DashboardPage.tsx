@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CardGrid } from "@/components/ui/CardGrid";
-import { motionEasing } from "@/components/ui/motion/motionPresets";
+import {
+  motionEasing,
+  motionItemStaggerMs,
+} from "@/components/ui/motion/motionPresets";
 import { useDashboardSearch } from "./DashboardSearchContext";
 import { DashboardMessageCard } from "./DashboardMessageCard";
 import { DashboardActionCard } from "./DashboardActionCard";
@@ -37,7 +40,7 @@ export default function DashboardPage({
         ],
         {
           duration: 280,
-          delay: Math.min(index, 5) * 46,
+          delay: Math.min(index, 5) * motionItemStaggerMs,
           easing: motionEasing,
           fill: "backwards",
         },

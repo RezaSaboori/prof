@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Field } from "@/components/ui/Field";
 import { SingleLineInput } from "@/components/ui/inputs/SingleLineInput";
 import { SelectInput } from "@/components/ui/inputs/SelectInput";
@@ -31,6 +31,7 @@ export function RecordCollection<T extends object>({
   onChange,
   disabled,
   label,
+  changes,
 }: {
   heading: string;
   records: T[];
@@ -39,6 +40,7 @@ export function RecordCollection<T extends object>({
   onChange: (records: T[]) => void;
   disabled?: boolean;
   label: string;
+  changes?: ReactNode;
 }) {
   const keys = useRef<string[]>([]);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -72,6 +74,7 @@ export function RecordCollection<T extends object>({
     <ProfileSection
       heading={heading}
       bodyRef={bodyRef}
+      changes={changes}
       footer={
         <GlassButton
           isDisabled={disabled}

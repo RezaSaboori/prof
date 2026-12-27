@@ -238,7 +238,7 @@ test("resume onboarding stages a PDF, survives reload, and unlocks jobs after co
   await expect(
     page.getByRole("heading", { name: "Profile" }),
   ).toBeVisible();
-  await expect(page.locator("h1 + form.profile-form")).toBeVisible();
+  await expect(page.locator("form.profile-form h1")).toHaveText("Profile");
   await page.getByRole("button", { name: "Confirm information" }).click();
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(
@@ -338,6 +338,7 @@ test("written resume survives tab switching and stops offering retry after three
   await expect(guidance).toHaveCSS("opacity", "1");
   await page.setViewportSize({ width: 390, height: 844 });
   const action = page.locator(".dashboard-resume-action");
+  await expect(composer).toHaveCSS("font-size", "16px");
   await expect(docked).toHaveCSS("position", "static");
   const mobileHeight = (await action.boundingBox())!.height;
   await composer.fill("Experience and skills\n".repeat(12));
