@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MutableRefObject } from "react";
 import { usePageRevealed } from "@/components/ui/PageLoad";
 import DashboardPage from "./DashboardPage";
-import ProfilePage from "../profile/ProfilePage";
+import ProfilePage, { type ProfileNavigationGuard } from "../profile/ProfilePage";
 import JobsPage from "../jobs/JobsPage";
 import { useSearchRun } from "./useSearchRun";
 import { DashboardSearchContext } from "./DashboardSearchContext";
@@ -10,10 +10,12 @@ export default function DashboardWorkspace({
   activeTab,
   onSelectTab,
   onReady,
+  profileNavigationGuard,
 }: {
   activeTab: string;
   onSelectTab: (tab: string) => void;
   onReady: () => void;
+  profileNavigationGuard: MutableRefObject<ProfileNavigationGuard | undefined>;
 }) {
   const search = useSearchRun();
   const resume = useResumeOnboarding(activeTab === "profile");
@@ -42,7 +44,11 @@ export default function DashboardWorkspace({
                 onReview={() => onSelectTab("profile")}
               />
             ) : key === "profile" ? (
-              <ProfilePage resume={resume} active={activeTab === "profile"} />
+              <ProfilePage
+                resume={resume}
+                active={activeTab === "profile"}
+                navigationGuard={profileNavigationGuard}
+              />
             ) : (
               <JobsPage active={activeTab === "jobs"} />
             ))}

@@ -1,4 +1,10 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from "react";
 import { AnimatePresence } from "framer-motion";
 import { Field } from "@/components/ui/Field";
 import { SingleLineInput } from "@/components/ui/inputs/SingleLineInput";
@@ -8,7 +14,7 @@ import { ProfileChangeActions } from "./ProfileChangeActions";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Dialog } from "@/components/ui/Dialog";
 import { useUnsavedChanges } from "@/lib/useUnsavedChanges";
 import { useProfile, type ProfileSectionKey } from "./useProfile";
 import { RecordCollection } from "./RecordCollection";
@@ -23,6 +29,13 @@ const sectionHeadings = {
   skills: "Skills",
 } satisfies Record<ProfileSectionKey, string>;
 const headings = Object.values(sectionHeadings);
+const sections = Object.keys(sectionHeadings) as ProfileSectionKey[];
+const list = new Intl.ListFormat("en-US");
+type LeaveReason = "tab" | "signOut" | "slide";
+export type ProfileNavigationGuard = (
+  reason: LeaveReason,
+  proceed: () => void,
+) => boolean;
 
 function ProfileIntro() {
   return (
@@ -41,9 +54,11 @@ function ProfileIntro() {
 export default function ProfilePage({
   resume,
   active,
+  navigationGuard,
 }: {
   resume: ResumeOnboarding;
   active: boolean;
+  navigationGuard: MutableRefObject<ProfileNavigationGuard | undefined>;
 }) {
   const profile = useProfile(resume),
     { value, update, busy, loaded } = profile;
@@ -51,7 +66,103 @@ export default function ProfilePage({
   const loading = !loaded && !profile.loadFailed;
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
+  const slideGesture = useRef(0);
   const [activeSlide, setActiveSlide] = useState(0);
+  const [leaving, setLeaving] = useState<{
+    reason: LeaveReason;
+    proceed: () => void;
+  }>();
+  const [savingDrafts, setSavingDrafts] = useState(false);
+  const [invalidSection, setInvalidSection] = useState<ProfileSectionKey>();
+  const dirtySections = sections.filter(profile.sectionDirty);
+  const blocked = blocker.state === "blocked";
+  const guard: ProfileNavigationGuard = (reason, proceed) => {
+    if (!active || !profile.dirty) return false;
+    if (!leaving && !blocked) setLeaving({ reason, proceed });
+    return true;
+  };
+  useLayoutEffect(() => {
+    navigationGuard.current = guard;
+    return () => {
+      navigationGuard.current = undefined;
+    };
+  });
+
+  useLayoutEffect(() => {
+    const viewport = form.current;
+    if (!active || !viewport) return;
+    const trackScroll = () => {
+      slideGesture.current = performance.now() + 1200;
+    };
+    const trackScrollKey = (event: KeyboardEvent) => {
+      if (
+        event.target instanceof Element &&
+        !event.target.closest(
+          "input, textarea, select, button, [contenteditable]",
+        ) &&
+        [
+          "PageDown",
+          "PageUp",
+          "Home",
+          "End",
+          "ArrowDown",
+          "ArrowUp",
+          " ",
+        ].includes(event.key)
+      )
+        trackScroll();
+    };
+    window.addEventListener("wheel", trackScroll, {
+      capture: true,
+      passive: true,
+    });
+    viewport.addEventListener("touchmove", trackScroll, { passive: true });
+    viewport.addEventListener("keydown", trackScrollKey);
+    return () => {
+      window.removeEventListener("wheel", trackScroll, true);
+      viewport.removeEventListener("touchmove", trackScroll);
+      viewport.removeEventListener("keydown", trackScrollKey);
+      slideGesture.current = 0;
+    };
+  }, [active]);
+
+  const cancelLeave = () => {
+    if (savingDrafts) return;
+    setInvalidSection(undefined);
+    setLeaving(undefined);
+    blocker.reset();
+  };
+  const finishLeave = () => {
+    setInvalidSection(undefined);
+    setLeaving(undefined);
+    if (blocked) blocker.proceed();
+    else leaving?.proceed();
+  };
+  const saveAndLeave = async () => {
+    if (busy || savingDrafts) return;
+    const cards = form.current?.querySelectorAll(".profile-section");
+    const invalid = dirtySections.find((section) =>
+      Array.from(
+        cards?.[sections.indexOf(section)]?.querySelectorAll(
+          "input, textarea",
+        ) ?? [],
+      ).some(
+        (field) =>
+          !(field as HTMLInputElement | HTMLTextAreaElement).checkValidity(),
+      ),
+    );
+    setInvalidSection(invalid);
+    if (invalid) return;
+    setSavingDrafts(true);
+    try {
+      for (const section of dirtySections) {
+        if (!(await profile.save(section))) return;
+      }
+      finishLeave();
+    } finally {
+      setSavingDrafts(false);
+    }
+  };
 
   useLayoutEffect(() => {
     const viewport = form.current;
@@ -100,10 +211,21 @@ export default function ProfilePage({
       viewport.querySelectorAll(".profile-slide"),
       (slide) => Math.abs(slide.getBoundingClientRect().top - top),
     );
-    setActiveSlide(distances.indexOf(Math.min(...distances)));
+    const next = distances.indexOf(Math.min(...distances));
+    if (next < 0 || next === activeSlide) return;
+    if (
+      performance.now() < slideGesture.current &&
+      dirtySections.some((section) => section !== sections[next]) &&
+      guard("slide", () => scrollToSlide(next))
+    ) {
+      slideGesture.current = 0;
+      scrollToSlide(activeSlide, true);
+      return;
+    }
+    setActiveSlide(next);
   };
 
-  const goToSlide = (index: number) => {
+  const scrollToSlide = (index: number, immediate = false) => {
     const viewport = form.current;
     const slide = viewport?.querySelectorAll(".profile-slide")[index];
     if (!viewport || !slide) return;
@@ -112,9 +234,13 @@ export default function ProfilePage({
       slide.getBoundingClientRect().top -
       viewport.getBoundingClientRect().top -
       (parseFloat(getComputedStyle(viewport).scrollPaddingBlockStart) || 0);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+    if (immediate || matchMedia("(prefers-reduced-motion: reduce)").matches)
       viewport.scrollTop = top;
     else viewport.scrollTo({ top, behavior: "smooth" });
+  };
+  const goToSlide = (index: number) => {
+    if (index !== activeSlide && !guard("slide", () => scrollToSlide(index)))
+      scrollToSlide(index);
   };
 
   const stepSlide = (direction: -1 | 1) =>
@@ -387,14 +513,57 @@ export default function ProfilePage({
           </svg>
         </GlassButton>
       </nav>
-      <ConfirmDialog
-        open={blocker.state === "blocked"}
-        title="Unsaved changes"
-        message="Your profile has unsaved changes. Leave without saving?"
-        confirmLabel="Discard and leave"
-        onCancel={() => blocker.state === "blocked" && blocker.reset()}
-        onConfirm={() => blocker.state === "blocked" && blocker.proceed()}
-      />
+      <Dialog
+        isOpen={blocked || Boolean(leaving)}
+        onClose={cancelLeave}
+        isDismissable={!savingDrafts}
+        isKeyboardDismissDisabled={savingDrafts}
+        closeButton={savingDrafts ? false : undefined}
+        variant="container_standard_5xl"
+        size="5xl"
+        title="Save changes before leaving?"
+        description={
+          dirtySections.length
+            ? `Save your changes to ${list.format(dirtySections.map((section) => sectionHeadings[section]))} before ${leaving?.reason === "slide" ? "moving to another profile section" : leaving?.reason === "tab" ? "switching tabs" : leaving?.reason === "signOut" ? "signing out" : "leaving Profile"}?`
+            : "Your changes have been saved. You can continue or keep editing."
+        }
+        footer={
+          <>
+            <GlassButton isDisabled={savingDrafts} onPress={cancelLeave}>
+              Keep editing
+            </GlassButton>
+            {(dirtySections.length > 0 || savingDrafts) && (
+              <GlassButton
+                isDisabled={busy || savingDrafts}
+                onPress={() => {
+                  profile.discard();
+                  finishLeave();
+                }}
+              >
+                Discard changes
+              </GlassButton>
+            )}
+            <GlassButton
+              color="primary"
+              isDisabled={busy || savingDrafts}
+              onPress={saveAndLeave}
+            >
+              {savingDrafts
+                ? "Saving…"
+                : dirtySections.length
+                  ? "Save changes"
+                  : "Continue"}
+            </GlassButton>
+          </>
+        }
+      >
+        {invalidSection && (
+          <p role="alert">
+            Choose Keep editing and correct the invalid fields in{" "}
+            {sectionHeadings[invalidSection]} before saving.
+          </p>
+        )}
+      </Dialog>
     </div>
   );
 }

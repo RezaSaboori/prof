@@ -344,6 +344,7 @@ test("search preferences grow within a scrollable body and keep actions in view"
   );
   await settings.click();
   const dialog = page.getByRole("dialog", { name: "Search Preferences" });
+  await expect(dialog).toHaveClass(/container_standard_5xl/);
   const grid = dialog.locator(".ui-card-grid");
   const body = dialog.locator(".ui-dialog__body");
   const save = dialog.getByRole("button", { name: "Save Changes" });
@@ -711,7 +712,7 @@ test("profile edits table-backed education cards in API order", async ({ page })
     const inset = parseFloat(getComputedStyle(card).paddingBottom);
     return startClearance > 0 && endClearance > 0 && [
       body.top + startClearance - bounds.top,
-      footer.top - (body.bottom - endClearance),
+      footer.top - body.bottom,
       bounds.bottom - footer.bottom,
     ].every((gap) => Math.abs(gap - inset) <= 1);
   })).toBe(true);
@@ -726,7 +727,7 @@ test("profile edits table-backed education cards in API order", async ({ page })
   expect((await save).postDataJSON().education_records[3].institution).toBe("Northfield");
 });
 
-test("profile drafts survive tab switching and save", async ({ page }) => {
+test("profile drafts can be kept or saved before switching tabs", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dashboard/profile/");
   const navigation = page.getByRole("navigation", { name: "Dashboard navigation" });
@@ -782,17 +783,26 @@ test("profile drafts survive tab switching and save", async ({ page }) => {
   await removeSkill.click();
   await expect(skillLabel).toHaveCount(0);
   await name.fill("Jane Example");
+  expect(await page.evaluate(() =>
+    window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+  )).toBe(false);
   await page.getByRole("button", { name: "Home", exact: true }).click();
+  const prompt = page.getByRole("dialog", { name: "Save changes before leaving?" });
+  await expect(prompt).toHaveClass(/container_standard_5xl/);
+  await expect(prompt).toContainText("Personal Information before switching tabs");
+  await prompt.getByRole("button", { name: "Keep editing" }).click();
+  await expect(name).toHaveValue("Jane Example");
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await prompt.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Hello Jane" })).toBeVisible();
   await expect(page).toHaveURL("/dashboard/");
   await page.getByRole("button", { name: /^(Profile|Info’s)$/ }).click();
   await expect(name).toHaveValue("Jane Example");
-  await page
-    .getByRole("button", { name: "Save Changes", exact: true })
-    .click();
-  await expect(
-    page.getByRole("button", { name: "Changes have been saved", exact: true }),
-  ).toHaveClass(/green-glass/);
+  await name.fill("Discard this draft");
+  await page.getByRole("button", { name: "Jobs", exact: true }).click();
+  await prompt.getByRole("button", { name: "Discard changes" }).click();
+  await page.getByRole("button", { name: /^(Profile|Info’s)$/ }).click();
+  await expect(name).toHaveValue("Jane Example");
 });
 test("profile slides keep drafts, undo, redo, and saves local to each section", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -834,6 +844,9 @@ test("profile slides keep drafts, undo, redo, and saves local to each section", 
   const sidebar = (await page.locator(".prof-sidebar").boundingBox())!;
   await page.mouse.move(sidebar.x + sidebar.width / 2, sidebar.y + sidebar.height / 2);
   await page.mouse.wheel(0, viewport.height);
+  const prompt = page.getByRole("dialog", { name: "Save changes before leaving?" });
+  await expect(prompt).toContainText("before moving to another profile section");
+  await prompt.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(pagination.getByRole("button", { name: "Education" })).toHaveAttribute("aria-current", "true");
   await expect(page.getByRole("heading", { name: "Profile", exact: true })).not.toBeInViewport();
   const add = education.getByRole("button", { name: "Add degree" });
@@ -886,12 +899,6 @@ test("profile slides keep drafts, undo, redo, and saves local to each section", 
   expect(card.x + card.width).toBeLessThan((await pagination.boundingBox())!.x);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(pagination).toBeHidden();
-  await page.locator(".profile-form").evaluate((form) => { form.scrollTop = 0; });
-  await expect.poll(async () => {
-    const preview = (await education.boundingBox())!;
-    const dock = (await page.locator(".prof-sidebar").boundingBox())!;
-    return dock.y - preview.y;
-  }).toBeCloseTo(16, 0);
   const save = education.getByRole("button", { name: "Save Changes", exact: true });
   expect((await undo.boundingBox())!.y).toBeGreaterThan((await add.boundingBox())!.y);
   expect((await save.boundingBox())!.width).toBeGreaterThan((await undo.boundingBox())!.width);
@@ -915,8 +922,13 @@ test("profile slides keep drafts, undo, redo, and saves local to each section", 
   await expect(save).toHaveCount(0);
   await expect(undo).toHaveCount(0);
   await page.locator(".profile-form").evaluate((form) => { form.scrollTop = 0; });
+  await expect.poll(async () => {
+    const preview = (await education.boundingBox())!;
+    const dock = (await page.locator(".prof-sidebar").boundingBox())!;
+    return dock.y - preview.y;
+  }).toBeCloseTo(16, 0);
   await expect(name).toHaveValue("Jane Updated");
-  await expect(personal.getByRole("button", { name: "Save Changes" })).toBeVisible();
+  await expect(personal.getByRole("button", { name: "Save Changes" })).toHaveCount(0);
 });
 test("returning to Profile replays visible skills while slider movement stays quiet", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

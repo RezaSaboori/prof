@@ -72,7 +72,8 @@ export function RecordCollection<T extends object>({
     const measure = () => {
       const slotHeight =
         header.getBoundingClientRect().height +
-        footer.getBoundingClientRect().height;
+        footer.getBoundingClientRect().height +
+        parseFloat(getComputedStyle(body).paddingBlockEnd);
       body.style.setProperty(
         "--profile-section-slot-height",
         `${slotHeight}px`,

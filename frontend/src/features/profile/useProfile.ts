@@ -174,7 +174,7 @@ export function useProfile(resume: ResumeOnboarding) {
         ? sectionDirty(section) || (!undone[section] && !canConfirm(section))
         : !sectionDirty(section))
     )
-      return;
+      return false;
     const result: ProfileActionResult = {
       section,
       kind: confirm ? "confirm" : "save",
@@ -183,10 +183,10 @@ export function useProfile(resume: ResumeOnboarding) {
     };
     setActiveSave(section);
     if (confirm && !canConfirm(section)) {
-      if (needsConfirmation && !analysisLoaded) return;
+      if (needsConfirmation && !analysisLoaded) return false;
       clearUndo(section);
       setResults((current) => ({ ...current, [section]: result }));
-      return;
+      return true;
     }
     lock.current = true;
     setBusy(true);
@@ -248,6 +248,7 @@ export function useProfile(resume: ResumeOnboarding) {
         toast({ tone: "warning", message: response.review_error });
       setResults((current) => ({ ...current, [section]: result }));
       if (response.resume_confirmation) void resume.resource.reload();
+      return true;
     } catch (e) {
       const message =
         e instanceof ApiError && e.data.code === "education_save_unavailable"
@@ -258,6 +259,7 @@ export function useProfile(resume: ResumeOnboarding) {
               : "We couldn’t verify the save. Your edits are still on this page."
             : errorMessage(e);
       toast({ tone: "error", message });
+      return false;
     } finally {
       lock.current = false;
       setBusy(false);
@@ -279,5 +281,9 @@ export function useProfile(resume: ResumeOnboarding) {
     clearResult,
     dirty,
     save,
+    discard: () => {
+      setValue(saved);
+      setUndone({});
+    },
   };
 }

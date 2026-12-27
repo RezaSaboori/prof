@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBeforeUnload, useBlocker } from "react-router-dom";
 export function useUnsavedChanges(dirty: boolean) {
   const blocker = useBlocker(dirty);
   const [external, setExternal] = useState<string>();
+  const leaving = useRef(false);
   useBeforeUnload((event) => {
-    if (dirty) {
+    if (dirty && !leaving.current) {
       event.preventDefault();
       event.returnValue = "";
     }
@@ -40,7 +41,10 @@ export function useUnsavedChanges(dirty: boolean) {
       if (blocker.state === "blocked") blocker.reset();
     },
     proceed: () => {
-      if (external) window.location.assign(external);
+      if (external) {
+        leaving.current = true;
+        window.location.assign(external);
+      }
       else if (blocker.state === "blocked") blocker.proceed();
     },
   };

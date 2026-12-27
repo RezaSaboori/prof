@@ -13,6 +13,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { GlassLink } from "@/components/ui/GlassLink";
 import { PinDialog, SignInDialog } from "@/features/auth";
+import type { ProfileNavigationGuard } from "@/features/profile/ProfilePage";
 import "./layout.css";
 
 const DashboardWorkspace = lazy(
@@ -64,6 +65,12 @@ function Layout() {
   const header = useRef<HTMLElement>(null);
   const [activeSection, setActiveSection] = useState<string>();
   const [dashboardTab, setDashboardTab] = useState("home");
+  const profileNavigationGuard = useRef<ProfileNavigationGuard>();
+  const selectDashboardTab = (tab: string) => {
+    if (tab === dashboardTab) return;
+    const select = () => setDashboardTab(tab);
+    if (!profileNavigationGuard.current?.("tab", select)) select();
+  };
   useEffect(() => {
     if (state?.dashboardTab) setDashboardTab(state.dashboardTab);
   }, [state]);
@@ -130,7 +137,7 @@ function Layout() {
             <NavigationIsland
               desktop
               activeKey={dashboardTab}
-              onSelect={setDashboardTab}
+              onSelect={selectDashboardTab}
               label="Dashboard navigation"
               items={[
                 { to: "home", label: "Home", icon: "home", end: true },
@@ -143,13 +150,13 @@ function Layout() {
               className={`prof-sidebar__action prof-profile${dashboardTab === "profile" ? " blue-glass-transparent" : " glass-transparent"}`}
               aria-label="Profile"
               aria-current={dashboardTab === "profile" ? "page" : undefined}
-              onClick={() => setDashboardTab("profile")}
+              onClick={() => selectDashboardTab("profile")}
             >
               <Icon name="user" />
             </button>
             <NavigationIsland
               activeKey={dashboardTab}
-              onSelect={setDashboardTab}
+              onSelect={selectDashboardTab}
               label="Dashboard navigation"
               items={[
                 { to: "home", label: "Home", icon: "home", end: true },
@@ -161,7 +168,10 @@ function Layout() {
               className="prof-sidebar__action prof-signout glass-transparent"
               aria-label="Sign out"
               aria-haspopup="dialog"
-              onClick={() => setSignOutOpen(true)}
+              onClick={() => {
+                const signOut = () => setSignOutOpen(true);
+                if (!profileNavigationGuard.current?.("signOut", signOut)) signOut();
+              }}
             >
               <span className="prof-navigation__hover glass" aria-hidden="true" />
               <Icon name="logout" />
@@ -220,7 +230,8 @@ function Layout() {
             {(onReady) => (
               <DashboardWorkspace
                 activeTab={dashboardTab}
-                onSelectTab={setDashboardTab}
+                onSelectTab={selectDashboardTab}
+                profileNavigationGuard={profileNavigationGuard}
                 onReady={onReady}
               />
             )}

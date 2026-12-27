@@ -82,6 +82,7 @@ export function SearchPreferencesDialog({
       title="Search Preferences"
       description="Choose what to include or exclude from your next job search."
       size="5xl"
+      variant="container_standard_5xl"
       footer={
         <>
           <StatefulGlassButton
