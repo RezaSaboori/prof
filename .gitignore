@@ -47,6 +47,8 @@ staticfiles/
 # Environment variables
 .env
 .env.local
+/logs/*.json
+/logs/.failure-*
 
 # OS
 .DS_Store
@@ -54,3 +56,7 @@ Thumbs.db
 
 # Private local agent skills and working notes
 /.codex/
+
+# Frontend application utilities are source, not Python build output.
+!/frontend/src/lib/
+!/frontend/src/lib/**

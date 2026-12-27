@@ -1,0 +1,91 @@
+.ui-toasts {
+  --toast-header-fallback: 3.5rem;
+  --toast-header-gap: var(--spacing-xl);
+  position: fixed;
+  z-index: 1000010;
+  inset-block-start: max(
+    calc(
+      var(--site-header-height, var(--toast-header-fallback)) +
+        var(--toast-header-gap)
+    ),
+    env(safe-area-inset-top)
+  );
+  inset-inline-end: var(--spacing-md);
+  inline-size: min(25rem, calc(100% - 2 * var(--spacing-md)));
+  pointer-events: none;
+}
+
+.ui-toasts__list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--spacing-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-toast {
+  min-inline-size: 0;
+}
+.ui-toast[aria-hidden="true"] {
+  pointer-events: none;
+}
+
+.ui-toast__surface.glass-transparent {
+  --toast-accent: var(--color-green);
+  --glass-surface-tint: color-mix(
+    in srgb,
+    var(--toast-accent) 22%,
+    color-mix(in srgb, var(--color-gray1) 92%, transparent)
+  );
+  --container-radius: var(--border-radius-pill);
+  flex-direction: row;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-sm);
+  align-items: center;
+  color: var(--color-gray12);
+  font-family: var(--font-family-control);
+  font-size: var(--font-size-sm);
+}
+
+.ui-toast__surface.glass-transparent[data-multiline] {
+  --container-radius: var(--border-radius-2xl);
+}
+
+.ui-toast:not([aria-hidden="true"]) .ui-toast__surface {
+  pointer-events: auto;
+}
+.ui-toast__surface p {
+  line-height: var(--line-height-normal);
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.ui-toast__icon {
+  inline-size: calc(var(--button-height-compact) - var(--spacing-xs));
+  block-size: calc(var(--button-height-compact) - var(--spacing-xs));
+  color: var(--toast-accent);
+}
+.ui-toast__surface.glass-transparent[data-tone="error"] {
+  --toast-accent: var(--color-red);
+}
+.ui-toast__surface.glass-transparent[data-tone="warning"] {
+  --toast-accent: var(--color-orange);
+}
+.ui-toast__surface.glass-transparent[data-tone="info"] {
+  --toast-accent: var(--color-blue);
+}
+
+.ui-toast__close.ui-glass-icon-button {
+  --glass-icon-button-surface-size: var(--button-height-compact);
+}
+
+@media (max-width: 960px) {
+  .ui-toasts {
+    --toast-header-fallback: 5.25rem;
+    --toast-header-gap: var(--spacing-md);
+  }
+}

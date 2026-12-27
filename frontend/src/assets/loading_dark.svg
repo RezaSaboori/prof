@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 364 364" width="140" height="140" role="img" aria-label="Loading">
+  <defs>
+    
+    <mask id="pill-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="364" height="364">
+      <rect x="0" y="0" width="364" height="364" fill="#ffffff" />
+      <circle cx="0" cy="0" r="72" fill="#000000">
+        <animateMotion path="M 239 130 L 239 234 A 57 57 0 0 1 125 234 L 125 130 A 57 57 0 0 1 239 130" dur="2.8s" keyPoints="0;1;1" keyTimes="0;0.75;1" calcMode="spline" keySplines="0.65 0 0.35 1; 0 0 1 1" repeatCount="indefinite" />
+      </circle>
+    </mask>
+
+    
+    <mask id="circle-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="364" height="364">
+      <rect x="0" y="0" width="364" height="364" fill="#ffffff" />
+      <rect x="131" y="79" width="102" height="206" rx="51" fill="#000000" />
+    </mask>
+  </defs>
+
+  
+  <rect x="0" y="0" width="364" height="364" fill="none" />
+
+  
+  <rect x="131" y="79" width="102" height="206" rx="51" fill="#ffffff" mask="url(#pill-cut)" />
+
+  
+  <g mask="url(#circle-cut)">
+    <circle cx="0" cy="0" r="72" fill="#ffffff">
+      <animateMotion path="M 239 130 L 239 234 A 57 57 0 0 1 125 234 L 125 130 A 57 57 0 0 1 239 130" dur="2.8s" keyPoints="0;1;1" keyTimes="0;0.75;1" calcMode="spline" keySplines="0.65 0 0.35 1; 0 0 1 1" repeatCount="indefinite" />
+    </circle>
+  </g>
+</svg>

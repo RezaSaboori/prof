@@ -1,0 +1,39 @@
+.ui-input-shell:has(.ui-expandable-input) {
+  align-items: stretch;
+}
+
+.ui-expandable-input {
+  --expandable-input-inset: var(--spacing-xs);
+  --expandable-input-edge: calc(
+    var(--border-width-thin) + var(--expandable-input-inset)
+  );
+  --expandable-input-min-height: calc(
+    var(--control-height) - 2 * var(--expandable-input-edge)
+  );
+  align-self: flex-start;
+  /* The inset stays outside the textarea scrollport, even mid-scroll. */
+  margin-block: var(--expandable-input-inset);
+  min-block-size: var(--expandable-input-min-height);
+  max-block-size: calc(
+    var(--ui-input-max-text-height) - 2 * var(--expandable-input-edge)
+  );
+  padding-block: max(0px, calc((var(--expandable-input-min-height) - 1lh) / 2));
+  padding-inline: var(--spacing-xs);
+  font-size: var(--font-size-control-sm);
+  scrollbar-gutter: stable both-edges;
+}
+
+.ui-expandable-input[data-expanded="true"] {
+  --ui-input-max-text-height: min(12rem, 45dvh);
+}
+
+.ui-expandable-input__actions {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ui-expandable-input__send {
+  margin-block-start: auto;
+}

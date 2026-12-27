@@ -1,0 +1,96 @@
+/* glass-layout-clip: Keep oversized dialogs reachable within the viewport. */
+
+.confirm-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: 100%;
+  max-block-size: none;
+  overflow: auto;
+  padding: var(--spacing-sm);
+  background: transparent;
+  color: inherit;
+}
+
+.confirm-dialog-overlay:is(div, [open]) {
+  display: grid;
+  align-items: center;
+  justify-content: center;
+}
+
+.confirm-dialog-overlay::backdrop {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  background-color: color-mix(in srgb, #000 30%, transparent);
+}
+
+.confirm-dialog {
+  inline-size: clamp(280px, 90vw, 420px);
+  max-inline-size: 100%;
+  max-block-size: calc(var(--visual-viewport-height, 100dvh) - 2 * var(--spacing-sm));
+}
+
+/* Header */
+.confirm-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.confirm-dialog__title {
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-gray12);
+}
+
+.confirm-dialog__message {
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-sm);
+  color: var(--color-gray11);
+  line-height: 1.6;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.confirm-dialog__item-name {
+  color: var(--color-gray12);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Footer */
+.confirm-dialog__footer {
+  display: flex;
+  justify-content: flex-start;
+  gap: var(--spacing-sm);
+}
+
+.confirm-dialog__btn {
+  border: none;
+  border-radius: var(--border-radius-pill);
+  cursor: pointer;
+  transition: opacity var(--motion-duration-fast) ease;
+}
+
+.confirm-dialog__btn:hover {
+  opacity: 0.85;
+}
+
+.confirm-dialog__btn--cancel {
+  color: var(--color-gray11);
+}
+
+.confirm-dialog__btn--delete {
+  color: var(--color-on-blue-glass);
+}
+
+@media (max-width: 960px) {
+  .confirm-dialog {
+    --container-radius: var(--border-radius-4xl);
+    --container-padding: var(--spacing-md);
+    inline-size: min(calc(100vw - 2 * var(--spacing-sm)), 26.25rem);
+  }
+}

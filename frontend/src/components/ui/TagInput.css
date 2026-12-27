@@ -1,0 +1,89 @@
+.ui-tags {
+  --tag-chip-gap: var(--spacing-xs);
+  --tag-input-gap: calc(2 * var(--tag-chip-gap));
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.ui-tags > .ui-tags__list + .ui-input-shell {
+  margin-block-start: var(--tag-input-gap);
+}
+.ui-tags > .ui-tags__list:empty {
+  display: none;
+}
+.ui-tags > .ui-tags__list:empty + .ui-input-shell {
+  margin-block-start: 0;
+}
+
+/* glass-layout-clip: Keep saved tags in their own padded scrollport so drafts and remove controls are reachable. */
+.ui-tags--expandable .ui-tags__list {
+  --container-scroll-clearance: var(--spacing-md);
+  --container-scroll-block-gap: var(--tag-input-gap);
+  /* Keep the scrollport clear of the space reserved above the input. */
+  --container-scroll-block-end-gap: 0px;
+  --container-scroll-content-limit: 5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tag-chip-gap);
+  align-content: flex-start;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.ui-tags__chip {
+  --tag-reveal: 1;
+  opacity: var(--tag-reveal);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--spacing-sm);
+  align-content: center;
+  align-items: start;
+  min-block-size: calc(var(--button-height-micro) + var(--spacing-sm));
+  min-inline-size: min(
+    100%,
+    calc(var(--button-height-micro) + var(--spacing-sm))
+  );
+  max-inline-size: 100%;
+  padding: var(--button-padding-block-micro) var(--button-padding-inline-micro);
+  border-radius: var(--border-radius-md);
+  font-family: var(--font-family-control);
+  font-size: var(--font-size-control-xs);
+  font-weight: var(--font-weight-control-label);
+  line-height: var(--line-height-normal);
+  cursor: default;
+}
+.ui-tags__chip:not([data-reduced-motion]) {
+  scale: calc(0.96 + 0.04 * var(--tag-reveal));
+}
+.ui-tags__chip:not([data-reduced-motion])
+  :is(.ui-tags__label, .ui-tags__remove > span) {
+  filter: blur(calc(2px * (1 - var(--tag-reveal))))
+    brightness(calc(1 + 0.12 * (1 - var(--tag-reveal))));
+}
+
+.ui-tags__label {
+  min-inline-size: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ui-tags__remove {
+  position: relative;
+  min-inline-size: 1.5em;
+  border-radius: var(--border-radius-pill);
+  cursor: pointer;
+}
+
+.ui-tags__remove:enabled:hover {
+  background-color: var(--color-red);
+}
+
+.ui-tags__remove:focus-visible {
+  outline: var(--border-width-normal) solid currentColor;
+}
+
+.ui-tags__remove:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

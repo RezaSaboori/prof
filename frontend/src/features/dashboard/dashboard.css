@@ -1,0 +1,522 @@
+.dashboard-tips {
+  container: dashboard-tips / inline-size;
+}
+/* glass-layout-clip: Scroll tip text inside the card, between the title and navigation. */
+.ui-grid-card.dashboard-tips > .container__body.custom-scrollbar {
+  --container-scroll-clearance: 0px;
+  overflow: hidden auto;
+}
+.dashboard-tips__content {
+  flex: 1 0 auto;
+}
+.dashboard-tips__content > .ui-motion-swap {
+  display: flex;
+  align-items: flex-start;
+}
+.dashboard-tips .dashboard-tips__navigation {
+  flex-wrap: nowrap;
+}
+.dashboard-tips__navigation > * {
+  flex: none;
+}
+.dashboard-tips .dashboard-tips__pagination {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-xs);
+  min-block-size: var(--control-height);
+  padding-inline: var(--spacing-sm);
+  border-radius: var(--border-radius-pill);
+}
+.dashboard-tips__dot {
+  flex: none;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: var(--border-radius-pill);
+  background-color: var(--color-gray6);
+  transition: background-color var(--motion-duration-fast)
+    var(--motion-easing-settle);
+}
+.dashboard-tips__dot[data-current] {
+  background-color: var(--color-gray12);
+}
+@container dashboard-tips (width < 156px) {
+  /* glass-layout-optical: The narrow footer uses some side inset to fit all controls in one row. */
+  .dashboard-tips > .container__footer {
+    margin-inline: calc(-1 * var(--spacing-sm));
+  }
+  .dashboard-tips .dashboard-tips__pagination {
+    padding-inline: var(--spacing-xs);
+  }
+  .dashboard-tips__dot {
+    inline-size: var(--spacing-xs);
+    block-size: var(--spacing-xs);
+  }
+}
+@container dashboard-tips (width < 124px) {
+  /* glass-layout-optical: The smallest footer borrows one more inset step for the shared gap. */
+  .dashboard-tips > .container__footer {
+    margin-inline: calc(-1 * (var(--spacing-sm) + var(--spacing-xs)));
+  }
+  .dashboard-tips__navigation > .ui-glass-button.ui-glass-button--icon {
+    inline-size: var(--button-height-compact);
+    min-inline-size: var(--button-height-compact);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-tips__dot {
+    transition: none;
+  }
+}
+@media (max-width: 960px) {
+  .dashboard-grid[data-mobile-grow-rows="true"]
+    > .ui-grid-card:is(.dashboard-balance, .dashboard-tips) {
+    --dashboard-small-card-heading: calc(
+      var(--font-size-xl) * var(--line-height-normal)
+    );
+    --container-slot-gap: var(--container-padding);
+    block-size: var(--card-grid-cell-size);
+    min-block-size: calc(
+      4 * var(--container-padding) +
+      var(--dashboard-small-card-heading) + var(--control-height) + 3lh
+    );
+  }
+  .dashboard-grid[data-mobile-grow-rows="true"]
+    > .ui-grid-card:is(.dashboard-balance, .dashboard-tips)
+    > .container__header {
+    min-block-size: var(--dashboard-small-card-heading);
+  }
+  .dashboard-grid[data-mobile-grow-rows="true"]
+    > .ui-grid-card:is(.dashboard-balance, .dashboard-tips)
+    > .container__body {
+    flex: 1 1 0;
+  }
+  /* glass-layout-clip: Keep overflow within the three-line mobile reading area. */
+  .dashboard-grid[data-mobile-grow-rows="true"]
+    > .dashboard-tips.ui-grid-card > .container__body {
+    --container-scroll-content-limit: 3lh;
+    overflow: hidden auto;
+  }
+  /* glass-layout-clip: Keep wallet content in its body scrollport. */
+  .dashboard-grid[data-mobile-grow-rows="true"]
+    > .ui-grid-card.dashboard-balance
+    > .container__body[data-scroll-needed] {
+    --container-scroll-clearance: var(--spacing-2xl);
+    overflow: auto;
+  }
+  .dashboard-tips__content {
+    touch-action: pan-y pinch-zoom;
+  }
+}
+
+.dashboard-action .ui-glass-tabs,
+.dashboard-resume-action .ui-glass-tabs {
+  max-inline-size: 100%;
+}
+.dashboard-resume-drop {
+  display: grid;
+  gap: var(--spacing-xs);
+}
+.dashboard-resume-action--writing .ui-glass-tabs__panel {
+  display: flex;
+  flex: 1 0 auto;
+}
+.dashboard-resume-write {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  min-inline-size: 0;
+}
+:is(.dashboard-resume-action, .dashboard-resume-editor, .dashboard-action)
+  .ui-glass-button[aria-busy="true"][data-loading="true"] {
+  opacity: 1;
+}
+.dashboard-resume-write__dock {
+  position: relative;
+  min-block-size: var(--control-height);
+  flex: none;
+}
+:is(.dashboard-resume-write__composer, .dashboard-action-composer) {
+  --ui-input-max-text-height: calc(6rem + 1lh);
+}
+.dashboard-resume-write__composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--spacing-sm);
+}
+.dashboard-resume-write__composer > .ui-glass-button {
+  flex: none;
+}
+@media (width > 960px) {
+  :is(.dashboard-resume-write__guidance, .dashboard-action-guidance) {
+    transition:
+      opacity var(--motion-duration-normal) var(--motion-easing-easeOut),
+      filter var(--motion-duration-normal) var(--motion-easing-easeOut);
+  }
+  :is(.dashboard-resume-write__guidance, .dashboard-action-guidance)[aria-hidden="true"] {
+    opacity: 0;
+    filter: blur(4px);
+  }
+  .dashboard-resume-action--writing > .container__body {
+    container-type: size;
+  }
+  .dashboard-resume-write__composer {
+    --ui-input-max-text-height: 100cqb;
+  }
+  /* The desktop composer grows into the guidance while keeping its bottom edge anchored. */
+  :is(.dashboard-resume-write__composer, .dashboard-action-composer) {
+    position: absolute;
+    z-index: 1;
+    inset-inline: 0;
+    inset-block-end: 0;
+  }
+  .dashboard-action--composing {
+    container-type: size;
+  }
+  .dashboard-action-dock {
+    position: relative;
+    min-block-size: var(--control-height);
+  }
+  .dashboard-action-composer {
+    --dashboard-action-composer-space: calc(
+      100cqb - max(
+        calc(var(--button-height-compact) + 2 * var(--spacing-xs)),
+        var(--card-grid-header-size, 0px)
+      ) - var(--spacing-md)
+    );
+    --ui-input-max-text-height: min(
+      calc(6rem + 1lh), var(--dashboard-action-composer-space)
+    );
+  }
+  .dashboard-action-composer .ui-expandable-input[data-expanded="true"] {
+    --ui-input-max-text-height: var(--dashboard-action-composer-space);
+  }
+  :is(.dashboard-resume-write__composer, .dashboard-action-composer) .ui-input-shell {
+    --ui-input-surface: color-mix(in srgb, var(--color-gray1) 72%, transparent);
+    backdrop-filter: blur(var(--glass-backdrop-blur));
+  }
+}
+@media (width > 960px) and (prefers-reduced-motion: reduce) {
+  :is(.dashboard-resume-write__guidance, .dashboard-action-guidance)[aria-hidden="true"] {
+    filter: none;
+  }
+}
+@media (max-width: 960px) {
+  .dashboard-resume-write {
+    gap: var(--spacing-sm);
+  }
+}
+/* glass-layout-clip: Long drafts scroll inside the editor field. */
+.dashboard-resume-editor__field {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: min(52dvh, 34rem);
+  min-block-size: var(--control-height);
+  padding: var(--spacing-md);
+  resize: none;
+  overflow: auto;
+  border: var(--ui-stroke);
+  border-radius: var(--border-radius-2xl);
+  background: color-mix(in srgb, var(--color-gray1) 72%, transparent);
+  color: var(--color-gray12);
+}
+.dashboard-resume-file {
+  display: grid;
+  grid-template-columns: var(--control-height) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-md);
+  padding: var(--spacing-sm);
+  border-radius: var(--border-radius-lg);
+}
+.dashboard-resume-file__icon {
+  inline-size: 100%;
+  block-size: var(--control-height);
+  background-color: currentColor;
+  mask-position: center;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+}
+.dashboard-resume-file__details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing-xs);
+  min-inline-size: 0;
+}
+.dashboard-resume-file__name {
+  /* Optically truncate long filenames within the fixed file row. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+.dashboard-resume-file__actions,
+.dashboard-resume-file__meta,
+.dashboard-resume-file__state {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+}
+.dashboard-resume-file__actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.dashboard-resume-file__actions .ui-glass-icon-button:first-child {
+  color: var(--color-gray12);
+}
+.dashboard-resume-file__progress {
+  --resume-progress-color: var(--color-blue);
+  display: grid;
+  gap: var(--spacing-xs);
+}
+.dashboard-resume-file__progress[data-complete="true"] {
+  --resume-progress-color: var(--color-green);
+}
+.dashboard-resume-file__meta {
+  flex-wrap: wrap;
+  font-size: var(--font-size-xs);
+  color: var(--color-gray8);
+}
+.dashboard-resume-file__state {
+  white-space: nowrap;
+}
+.dashboard-resume-file__dot {
+  flex: none;
+  inline-size: var(--spacing-sm);
+  block-size: var(--spacing-sm);
+  border-radius: var(--border-radius-pill);
+  background-color: var(--resume-progress-color);
+}
+.dashboard-resume-file__track,
+.dashboard-resume-file__fill {
+  block-size: var(--spacing-xs);
+  border-radius: var(--border-radius-pill);
+}
+.dashboard-resume-file__track {
+  background-color: color-mix(in srgb, var(--color-gray6) 35%, transparent);
+}
+.dashboard-resume-file__fill {
+  background-color: var(--resume-progress-color);
+  transition: inline-size var(--motion-duration-slow) var(--motion-easing-easeOut);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-resume-file__fill {
+    transition: none;
+  }
+}
+.dashboard-preferences-trigger {
+  position: relative;
+  display: grid;
+}
+.dashboard-preferences-trigger > .dashboard-preferences-count {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--spacing-xs));
+  inset-inline-end: calc(-1 * var(--spacing-xs));
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--button-height-micro);
+  block-size: var(--button-height-micro);
+  padding-inline: calc(var(--spacing-xs) / 2);
+  border: var(--border-width-hairline) solid var(--color-gray1);
+  border-radius: var(--border-radius-pill);
+  background-color: color-mix(in srgb, var(--color-gray12) 70%, transparent);
+  color: var(--color-gray1);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+.dashboard-preferences-dialog > .ui-dialog__header {
+  align-items: flex-start;
+  padding-block-start: var(--spacing-xs);
+  padding-inline: var(--spacing-xs);
+}
+.dashboard-preferences-dialog > .ui-dialog__footer {
+  justify-content: flex-start;
+}
+.dashboard-preference-grid {
+  gap: var(--spacing-md);
+}
+.dashboard-preference-grid > .ui-grid-card {
+  --container-slot-gap: var(--spacing-sm);
+}
+.dashboard-preference-grid > .ui-grid-card > .container__header {
+  min-block-size: auto;
+}
+.dashboard-preference-grid > .ui-grid-card > .container__header h3 {
+  font-size: var(--font-size-lg);
+}
+/* glass-layout-clip: The card body scrolls within its padded edge while the heading stays visible. */
+.dashboard-preferences-dialog .dashboard-preference-grid
+  > .ui-grid-card > .container__body.custom-scrollbar {
+  --container-scroll-clearance: var(--spacing-2xl);
+  --container-scroll-content-limit: min(17rem, 55dvh);
+  gap: var(--spacing-md);
+  overflow: auto;
+  scrollbar-gutter: stable both-edges;
+}
+.dashboard-preference-grid .ui-grid-card p {
+  color: var(--color-gray11);
+  font-size: var(--font-size-sm);
+}
+.dashboard-preference-grid :is(.ui-tags, .ui-skeleton) {
+  flex: none;
+  margin-block-start: auto;
+}
+.dashboard-preference-grid .ui-skeleton span {
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  border-radius: var(--ui-input-radius);
+  animation: none;
+}
+.dashboard-action-form > .ui-stepper {
+  flex: 0 0 auto;
+}
+.dashboard-action-form > .ui-state-button {
+  flex: 1 1 max-content;
+}
+.dashboard-message.red-glass .ui-status--error {
+  color: inherit;
+}
+.balance-value {
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-grid .ui-grid-card > .container__body {
+  justify-content: flex-start;
+}
+/* The mode rail lives in the header, so its body panel needs no second inset. */
+.dashboard-action .ui-glass-tabs__panel,
+.dashboard-resume-action .ui-glass-tabs__panel {
+  padding-block-start: 0;
+}
+.dashboard-balance {
+  color: white;
+  container: dashboard-balance / inline-size;
+}
+.dashboard-balance .balance-value {
+  font-size: var(--font-size-2xl);
+  line-height: 1;
+  white-space: nowrap;
+}
+/* A single-column card can have a very narrow content box beside the sidebar.
+   Keep its labels readable without changing the shared shell's inset. */
+@container dashboard-balance (max-width: 120px) {
+  .dashboard-balance .balance-value {
+    font-size: var(--font-size-xl);
+    white-space: normal;
+  }
+  .dashboard-balance > .container__footer > .ui-glass-button {
+    --glass-button-padding-inline: var(--spacing-xs);
+    font-size: var(--font-size-xs);
+  }
+}
+/* glass-layout-clip: Fade only the decorative dots diagonally; card content and focus remain unmasked. */
+.balance-decoration {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("../../assets/dot-pattern.svg");
+  background-size: auto 100%;
+  background-position: right bottom;
+  background-repeat: no-repeat;
+  mask-image: linear-gradient(to top left, #000 0%, transparent 85%);
+  -webkit-mask-image: linear-gradient(to top left, #000 0%, transparent 85%);
+  z-index: 0;
+  opacity: 0.2;
+  border-radius: var(--container-radius);
+}
+
+.dashboard-processing-note {
+  display: block;
+  margin-block-start: var(--spacing-sm);
+  font-weight: var(--font-weight-semibold);
+}
+.dashboard-message.amber-glass .ui-status--error {
+  color: inherit;
+}
+
+.dashboard-action-form > .dashboard-run-actions {
+  display: flex;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  gap: var(--spacing-sm);
+}
+.dashboard-run-actions > .ui-glass-button {
+  flex: 1;
+}
+
+.dashboard-action .ui-stepper .ui-glass-button {
+  color: var(--color-gray1);
+}
+.dashboard-message.blue-glass .ui-status {
+  color: inherit;
+}
+
+.dashboard-balance > .container__footer {
+  flex-direction: column;
+  align-items: stretch;
+}
+.dashboard-balance > .container__footer > .ui-glass-button {
+  flex: none;
+  inline-size: 100%;
+}
+.balance-status {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.dashboard-balance .balance-value--stale {
+  font-size: var(--font-size-xl);
+}
+
+.balance-reserved {
+  align-self: flex-start;
+}
+.balance-reserved-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-xs);
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--border-radius-sm);
+  font: inherit;
+  font-size: var(--font-size-base);
+  cursor: help;
+}
+.balance-reserved-trigger img {
+  inline-size: 1em;
+  block-size: 1em;
+}
+.balance-reserved-trigger:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.balance-reserved-tooltip {
+  max-inline-size: 18rem;
+  padding: var(--spacing-sm);
+  font-size: var(--font-size-sm);
+}
+.balance-reserved-tooltip ul {
+  padding-inline-start: var(--spacing-md);
+}
+
+/* Paint spans the card rather than the body's scrollport; content stays above it. */
+.dashboard-balance
+  > :is(.container__header, .container__body, .container__footer) {
+  position: relative;
+  z-index: 1;
+}
+.balance-amounts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  min-inline-size: 0;
+}

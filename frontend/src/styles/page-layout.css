@@ -1,0 +1,43 @@
+/* Page wrappers own the safe-area-aware gutters and width cap. */
+:root {
+  /* Prof Django main: 1200px content with 24px desktop / 16px compact gutters. */
+  --page-max-width: 1200px;
+  --page-gutter: var(--spacing-lg);
+  --page-gutter-left: max(var(--page-gutter), env(safe-area-inset-left, 0px));
+  --page-gutter-right: max(var(--page-gutter), env(safe-area-inset-right, 0px));
+}
+
+.page-container,
+.page-content {
+  inline-size: 100%;
+  max-inline-size: calc(
+    var(--page-max-width) + var(--page-gutter-left) + var(--page-gutter-right)
+  );
+  box-sizing: border-box;
+  margin-inline: auto;
+  padding-left: var(--page-gutter-left);
+  padding-right: var(--page-gutter-right);
+}
+
+.page-content {
+  padding-block: var(--spacing-xl);
+}
+
+/* Fluid variant — no max-width cap, for full-bleed sections */
+.page-content--fluid {
+  max-inline-size: none;
+}
+
+/* Narrow variant — for forms, single-column reading content */
+.page-content--narrow {
+  max-inline-size: 760px;
+}
+
+@media (max-width: 960px) {
+  :root {
+    --page-gutter: var(--spacing-md);
+  }
+  .page-content {
+    padding-block: var(--spacing-lg);
+  }
+}

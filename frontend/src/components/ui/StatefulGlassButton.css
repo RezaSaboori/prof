@@ -1,0 +1,74 @@
+.ui-state-button[aria-disabled="true"] {
+  cursor: default;
+}
+.ui-state-button[aria-disabled="true"]:not([aria-busy="true"]):not(
+    .ui-state-button--success
+  ) {
+  opacity: 0.55;
+}
+.ui-glass-button.ui-state-button--primary {
+  color: var(--color-on-blue-glass);
+}
+
+.ui-state-button__surfaces,
+.ui-state-button .ui-state-button__surfaces > span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.ui-state-button__surfaces > span {
+  opacity: 0;
+  transition: opacity var(--motion-duration-normal) var(--motion-easing-settle);
+}
+
+.ui-state-button__surfaces > [data-active="true"] {
+  opacity: 0.7;
+}
+.dark .ui-state-button__surfaces > [data-active="true"] {
+  opacity: 0.62;
+}
+
+/* glass-layout-clip: Constrain the label during its width animation. */
+
+.ui-state-button__size {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow: clip;
+}
+
+.ui-state-button__content {
+  flex: none;
+  max-inline-size: none;
+  inline-size: max-content;
+  white-space: nowrap;
+}
+
+.ui-state-button__content .ui-motion-swap__face {
+  gap: var(--glass-button-gap);
+}
+.ui-state-button__content svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex: none;
+}
+
+@media (max-width: 960px), (pointer: coarse) {
+  .ui-state-button__size {
+    inline-size: auto;
+  }
+  .ui-state-button__content svg {
+    inline-size: 18px;
+    block-size: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-state-button__surfaces > span {
+    transition-duration: var(--motion-duration-fast);
+  }
+}

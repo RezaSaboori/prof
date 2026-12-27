@@ -1,0 +1,73 @@
+import React, { lazy, Suspense } from "react";
+import ReactDOM from "react-dom/client";
+import {
+  createBrowserRouter,
+  RouterProvider,
+  Navigate,
+} from "react-router-dom";
+import { bootstrap } from "./lib/bootstrap";
+import { SiteLayout, RouteError } from "./layouts/SiteLayout";
+import "./styles/globals.css";
+import "./styles/theme.css";
+import "./styles/motion.css";
+import "./styles/components.css";
+const Landing = lazy(() => import("./features/landing/LandingPage"));
+const Showcase = lazy(() => import("./features/Showcase"));
+const protectedPage = (page: React.ReactNode) =>
+  bootstrap.authenticated ? page : <Navigate to="/auth/login/" replace />;
+const router = createBrowserRouter([
+  {
+    element: <SiteLayout />,
+    errorElement: <RouteError />,
+    children: [
+      {
+        path: "/",
+        element: (
+          <Suspense fallback={null}>
+            <Landing />
+          </Suspense>
+        ),
+      },
+      { path: "/pin/", element: null },
+      { path: "/auth/login/", element: null },
+      { path: "/dashboard/", element: protectedPage(null) },
+      {
+        path: "/dashboard/profile/",
+        element: protectedPage(
+          <Navigate
+            to="/dashboard/"
+            state={{ dashboardTab: "profile" }}
+            replace
+          />,
+        ),
+      },
+      {
+        path: "/dashboard/jobs/",
+        element: protectedPage(
+          <Navigate
+            to="/dashboard/"
+            state={{ dashboardTab: "jobs" }}
+            replace
+          />,
+        ),
+      },
+      ...(bootstrap.showcase
+        ? [{ path: "/__components/", element: <Showcase /> }]
+        : []),
+      {
+        path: "*",
+        element: (
+          <div className="page-content">
+            <h1>Page not found</h1>
+            <a href="/">Return home</a>
+          </div>
+        ),
+      },
+    ],
+  },
+]);
+ReactDOM.createRoot(document.getElementById("root")!).render(
+  <React.StrictMode>
+    <RouterProvider router={router} future={{ v7_startTransition: true }} />
+  </React.StrictMode>,
+);

@@ -1,0 +1,60 @@
+.ui-fade-in {
+  animation: ui-fade-in var(--motion-duration-normal)
+    var(--motion-easing-settle);
+}
+
+.ui-surface-enter {
+  --motion-surface-start: translateY(6px) scale(0.975);
+  animation: ui-surface-enter
+    var(--motion-duration-surface, var(--motion-duration-normal))
+    var(--motion-easing-settle);
+}
+
+.ui-surface-enter[data-estimated-size="true"] {
+  --motion-surface-start: none;
+}
+
+.ui-measured-inline {
+  inline-size: var(--motion-measured-size, max-content);
+  transition: inline-size var(--motion-duration-slow)
+    var(--motion-easing-settle);
+}
+
+.ui-measured-block {
+  block-size: var(--motion-measured-size, auto);
+  transition: block-size var(--motion-duration-slow) var(--motion-easing-settle);
+}
+
+@keyframes ui-fade-in {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ui-surface-enter {
+  from {
+    opacity: 0;
+    transform: var(--motion-surface-start);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-fade-in {
+    animation-duration: var(--motion-duration-fast);
+  }
+  .ui-surface-enter {
+    animation-name: ui-fade-in;
+    animation-duration: var(--motion-duration-fast);
+  }
+  .ui-measured-inline,
+  .ui-measured-block {
+    transition: none;
+  }
+}

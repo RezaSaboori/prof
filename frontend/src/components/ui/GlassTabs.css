@@ -1,0 +1,127 @@
+/* ── Step Tab Bar ──────────────────────────────────────────────── */
+
+.ui-glass-tabs__list {
+  font-family: var(--font-family-control);
+}
+
+/* ── Individual Tab Buttons ────────────────────────────────────── */
+
+.ui-glass-tabs__tab {
+  color: var(--color-gray12);
+  font-family: var(--font-family-control);
+  font-weight: var(--font-weight-control-label);
+  font-size: var(--font-size-control);
+  transition: color var(--motion-duration-normal) var(--motion-easing-easeInOut);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .ui-glass-tabs__list:not([data-swiping])
+    .ui-glass-tabs__tab:not([aria-current], [aria-selected="true"]):hover {
+    color: var(--color-blue);
+  }
+}
+
+.ui-glass-tabs__list > .ui-glass-tabs__foreground {
+  inline-size: auto;
+  padding: inherit;
+  gap: inherit;
+  flex-direction: inherit;
+  justify-content: inherit;
+  align-items: inherit;
+}
+
+.ui-glass-tabs .ui-glass-tabs__tab--paint {
+  color: inherit;
+}
+
+/* During travel both foregrounds follow the pill edge. At rest the selected
+   glyph is painted by the light layer alone, including its antialiased edge. */
+.ui-glass-tabs__list:has(> .ui-glass-tabs__foreground):not([data-swiping])
+  > .ui-glass-tabs__tab[aria-selected="true"]
+  > .ui-glass-tabs__label {
+  color: transparent;
+  transition: color 0s var(--motion-duration-slow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-glass-tabs__list:has(> .ui-glass-tabs__foreground):not([data-swiping])
+    > .ui-glass-tabs__tab[aria-selected="true"]
+    > .ui-glass-tabs__label {
+    transition: none;
+  }
+}
+
+/* The shared indicator follows the selected tab inside the rail. */
+.ui-glass-tabs {
+  display: block;
+  flex: none;
+  max-inline-size: 100%;
+  overflow: visible;
+  inline-size: fit-content;
+  border-radius: var(--border-radius-pill);
+}
+/* glass-layout-clip: Keep offscreen tabs reachable on narrow rails. */
+.ui-glass-tabs[data-scroll-needed] {
+  overflow-x: auto;
+}
+.ui-glass-tabs__list {
+  background: transparent;
+  block-size: auto;
+}
+.ui-glass-tabs--swipe:not([data-scroll-needed]) {
+  touch-action: pan-y pinch-zoom;
+}
+.ui-glass-tabs--swipe .ui-glass-tabs__list {
+  overflow: visible;
+}
+.ui-glass-tabs__list--animated::after {
+  transition-timing-function: var(--motion-easing-settle);
+}
+.ui-glass-tabs__label {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  white-space: nowrap;
+  transition: none;
+}
+.ui-glass-tabs__list .ui-glass-tabs__cursor {
+  display: none;
+}
+.ui-glass-tabs__panel {
+  padding: var(--spacing-md) 0 0;
+  width: 100%;
+}
+
+.ui-glass-tabs__tab:focus-visible {
+  outline: var(--border-width-normal) solid var(--color-blue);
+  outline-offset: calc(-1 * var(--border-width-normal));
+}
+
+.ui-glass-tabs__panel:focus-visible {
+  outline: revert;
+}
+
+/* Both variants keep the selection face equally inset on all four sides. */
+.ui-glass-tabs .ui-glass-tabs__list {
+  --tab-rail-inset: var(--spacing-xs);
+  padding: var(--tab-rail-inset);
+  gap: var(--tab-rail-inset);
+}
+.ui-glass-tabs .ui-glass-tabs__tab {
+  min-block-size: var(--button-height-compact);
+  min-inline-size: 0;
+  block-size: var(--button-height-compact);
+  line-height: calc(var(--spacing-md) + 2 * var(--spacing-xs));
+  padding-block: var(--spacing-xs);
+  padding-inline: calc(3 * var(--spacing-xs));
+}
+.ui-tab-rail--cards .ui-glass-tabs__tab {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: calc(var(--spacing-md) + var(--spacing-xs));
+  padding-block: calc(var(--spacing-xs) + var(--spacing-xs) / 2);
+  padding-inline: var(--spacing-md);
+}

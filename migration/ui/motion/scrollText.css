@@ -1,0 +1,32 @@
+/* glass-layout-clip: Clip the moving label to its text viewport. */
+
+.ui-scroll-text {
+  --dz-scroll-direction: -1;
+  position: relative;
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.ui-scroll-text:dir(rtl) { --dz-scroll-direction: 1; }
+.ui-scroll-text__label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ui-scroll-text[data-scroll-overflow="true"] .ui-scroll-text__label { text-align: start; }
+
+.ui-scroll-text__reveal {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.ui-scroll-text[data-scroll-playing="true"] .ui-scroll-text__label { opacity: 0; }
+.ui-scroll-text[data-scroll-playing="true"] .ui-scroll-text__reveal { visibility: visible; }
