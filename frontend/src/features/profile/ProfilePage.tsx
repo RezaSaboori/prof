@@ -519,14 +519,10 @@ export default function ProfilePage({
         isDismissable={!savingDrafts}
         isKeyboardDismissDisabled={savingDrafts}
         closeButton={savingDrafts ? false : undefined}
+        className="profile-leave-dialog"
         variant="container_standard_5xl"
         size="5xl"
         title="Save changes before leaving?"
-        description={
-          dirtySections.length
-            ? `Save your changes to ${list.format(dirtySections.map((section) => sectionHeadings[section]))} before ${leaving?.reason === "slide" ? "moving to another profile section" : leaving?.reason === "tab" ? "switching tabs" : leaving?.reason === "signOut" ? "signing out" : "leaving Profile"}?`
-            : "Your changes have been saved. You can continue or keep editing."
-        }
         footer={
           <>
             <GlassButton isDisabled={savingDrafts} onPress={cancelLeave}>
@@ -557,6 +553,11 @@ export default function ProfilePage({
           </>
         }
       >
+        <p>
+          {dirtySections.length
+            ? `Save your changes to ${list.format(dirtySections.map((section) => sectionHeadings[section]))} before ${leaving?.reason === "slide" ? "moving to another profile section" : leaving?.reason === "tab" ? "switching tabs" : leaving?.reason === "signOut" ? "signing out" : "leaving Profile"}?`
+            : "Your changes have been saved. You can continue or keep editing."}
+        </p>
         {invalidSection && (
           <p role="alert">
             Choose Keep editing and correct the invalid fields in{" "}

@@ -789,7 +789,14 @@ test("profile drafts can be kept or saved before switching tabs", async ({ page 
   await page.getByRole("button", { name: "Home", exact: true }).click();
   const prompt = page.getByRole("dialog", { name: "Save changes before leaving?" });
   await expect(prompt).toHaveClass(/container_standard_5xl/);
-  await expect(prompt).toContainText("Personal Information before switching tabs");
+  await expect(prompt.locator(".ui-dialog__body")).toContainText("Personal Information before switching tabs");
+  await expect.poll(() => prompt.locator(".ui-dialog__header").evaluate((header) => {
+    const title = header.querySelector("h2")!.getBoundingClientRect();
+    const close = header.querySelector(".ui-dialog__close")!.getBoundingClientRect();
+    return Math.abs(title.top - close.top);
+  })).toBeLessThan(1);
+  await expect(prompt.locator(".ui-dialog__header").getByRole("button", { name: "Close" })).toBeVisible();
+  await expect(prompt.locator(".ui-dialog__footer").getByRole("button", { name: "Save changes" })).toBeVisible();
   await prompt.getByRole("button", { name: "Keep editing" }).click();
   await expect(name).toHaveValue("Jane Example");
   await page.getByRole("button", { name: "Home", exact: true }).click();

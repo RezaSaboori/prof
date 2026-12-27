@@ -1,3 +1,7 @@
+.profile-leave-dialog.ui-dialog > .ui-dialog__header {
+  align-items: flex-start;
+}
+
 .profile-page {
   --profile-viewport-block: 100vh;
   --profile-rail-inset: max(var(--spacing-md), env(safe-area-inset-right));
