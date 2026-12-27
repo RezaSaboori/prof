@@ -298,6 +298,13 @@ test("written resume survives tab switching and stops offering retry after three
     height,
   );
   const docked = page.locator(".dashboard-resume-write__composer");
+  await page.locator(".dashboard-grid > .ui-grid-card").evaluateAll((cards) =>
+      Promise.allSettled(cards.flatMap((card) =>
+        card.getAnimations({ subtree: true })
+          .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime))
+          .map((animation) => animation.finished),
+      )),
+  );
   const compact = (await docked.boundingBox())!;
   const walletFooter = (await page
     .locator(".dashboard-balance > footer")

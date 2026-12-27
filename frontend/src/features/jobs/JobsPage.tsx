@@ -1,16 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDashboardSearch } from "../dashboard/DashboardSearchContext";
 import { useResource } from "@/lib/useResource";
 import { GlassButton } from "@/components/ui/GlassButton";
-import { GlassCard } from "@/components/ui/GlassCard";
 import { SelectInput } from "@/components/ui/inputs/SelectInput";
 import { StatusMessage } from "@/components/ui/StatusMessage";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { revealGroup } from "@/components/ui/motion/groupReveal";
 import { DocumentDialog } from "./DocumentDialog";
 import { JobCard } from "./JobCard";
 import { JobDetailsDialog } from "./JobDetailsDialog";
 import { JobIcon } from "./JobIcon";
 import { JobMasonry } from "./JobMasonry";
+import {
+  JobPlaceholder,
+  JobResultPaint,
+  loadingJobSlots,
+} from "./JobResultPaint";
 import { useJobActions } from "./useJobActions";
 import type { DocumentField, Job } from "./types";
 import "./jobs.css";
@@ -43,6 +47,15 @@ export default function JobsPage({ active = true }: { active?: boolean }) {
   const hiddenToggle = useRef<HTMLButtonElement>(null);
   const focusJob = useRef<{ id: Job["id"]; target: "unlocked" | "declined" }>();
   const results = useRef<HTMLDivElement>(null);
+  const page = useRef<HTMLDivElement>(null);
+  const shown = useRef(new Set<string>());
+  const stopReveal = useRef<ReturnType<typeof revealGroup>>();
+  const loading = resource.pending && !resource.data;
+  const wasLoading = useRef(false);
+  const handoff = active && !loading && wasLoading.current && !!resource.data;
+  useLayoutEffect(() => {
+    wasLoading.current = loading;
+  }, [loading]);
   const actions = useJobActions(resource.reload, (id, paid) => {
     const card = results.current?.querySelector(
       `[data-job-id="${CSS.escape(String(id))}"]`,
@@ -99,39 +112,76 @@ export default function JobsPage({ active = true }: { active?: boolean }) {
         ?.focus();
   }, [jobs]);
 
-  const renderCard = (job: Job) => (
+  const renderCard = (job: Job, handoffIndex?: number) => (
     <div key={job.id} data-job-id={job.id}>
-      <JobCard
-        job={job}
-        pending={actions.pending[job.id]}
-        error={actions.errors[job.id]}
-        onAction={(action) => void actions.act(job.id, action)}
-        onDetails={(kind) => setDetails({ job, kind, open: true })}
-        onDocument={(field) =>
-          setDocument((current) => ({
-            job,
-            field,
-            open: true,
-            session: (current?.session ?? 0) + 1,
-          }))
-        }
-      />
+      <JobResultPaint handoffIndex={handoffIndex} active={active}>
+        <JobCard
+          job={job}
+          pending={actions.pending[job.id]}
+          error={actions.errors[job.id]}
+          onAction={(action) => void actions.act(job.id, action)}
+          onDetails={(kind) => setDetails({ job, kind, open: true })}
+          onDocument={(field) =>
+            setDocument((current) => ({
+              job,
+              field,
+              open: true,
+              session: (current?.session ?? 0) + 1,
+            }))
+          }
+        />
+      </JobResultPaint>
     </div>
   );
   const available = jobs.filter((job) => job.is_available && job.paid !== 2);
   const declined = jobs.filter((job) => job.is_available && job.paid === 2);
   const expired = jobs.filter((job) => !job.is_available);
 
+  useLayoutEffect(() => {
+    if (!active) {
+      shown.current.clear();
+      stopReveal.current?.();
+    }
+    return () => stopReveal.current?.();
+  }, [active]);
+
+  useLayoutEffect(() => {
+    const root = page.current;
+    if (!active || !root) return;
+    const cards = Array.from(
+      root.querySelectorAll<HTMLElement>(
+        "[data-job-id], [data-job-placeholder]",
+      ),
+    );
+    const keyOf = (card: HTMLElement) =>
+      card.dataset.jobId ?? `placeholder-${card.dataset.jobPlaceholder}`;
+    const entering = cards.flatMap((card) => {
+      if (shown.current.has(keyOf(card))) return [];
+      const paint = card.querySelector<HTMLElement>(".jobs-result-paint");
+      return paint && !paint.hasAttribute("data-loading-handoff") && !handoff
+        ? [paint]
+        : [];
+    });
+    const chrome = !shown.current.has("heading")
+      ? root.querySelectorAll<HTMLElement>(".jobs-heading, .jobs-toolbar")
+      : [];
+    shown.current = new Set(["heading", ...cards.map(keyOf)]);
+    if (!chrome.length && !entering.length) return;
+    stopReveal.current?.();
+    stopReveal.current = revealGroup(root, [...chrome, ...entering]);
+  }, [active, handoff, jobs, loading, showHidden]);
+
   return (
-    <div className="page-content ui-stack jobs-page">
+    <div className="page-content ui-stack jobs-page" ref={page}>
       <div className="jobs-heading">
         <h1>Your Jobs</h1>
         <p>Your processed job applications</p>
       </div>
-      {jobs.length > 0 && (
+      {(loading || jobs.length > 0) && (
         <div className="jobs-toolbar">
           <SelectInput
             value={sort}
+            disabled={loading}
             onChange={setSort}
             options={jobSortOptions}
             selectedLabel={`Sort by: ${jobSortOptions.find(({ value }) => value === sort)?.label ?? jobSortOptions[0].label}`}
@@ -152,27 +202,28 @@ export default function JobsPage({ active = true }: { active?: boolean }) {
         </StatusMessage>
       )}
       <div className="jobs-results" ref={results}>
-        {resource.pending && !resource.data && (
-          <>
-            <span className="sr-only" role="status">Loading jobs</span>
-            <JobMasonry sort={sort}>
-              {[0, 1].map((index) => (
-                <div key={index} aria-hidden="true">
-                  <GlassCard
-                    variant="container_compact_6xl"
-                    className="prof-job"
-                    heading={<Skeleton lines={2} />}
-                    footer={<Skeleton lines={1} />}
-                  >
-                    <Skeleton lines={4} />
-                  </GlassCard>
-                </div>
-              ))}
-            </JobMasonry>
-          </>
+        {loading && (
+          <span className="sr-only" role="status">
+            Loading jobs
+          </span>
         )}
-        {available.length > 0 && (
-          <JobMasonry sort={sort}>{available.map(renderCard)}</JobMasonry>
+        {(loading || available.length > 0) && (
+          <JobMasonry sort={sort}>
+            {loading
+              ? Array.from({ length: loadingJobSlots }, (_, index) => (
+                  <div
+                    key={`placeholder-${index}`}
+                    data-job-placeholder={index}
+                  >
+                    <div className="jobs-result-paint">
+                      <JobPlaceholder />
+                    </div>
+                  </div>
+                ))
+              : available.map((job, index) =>
+                  renderCard(job, handoff ? index : undefined),
+                )}
+          </JobMasonry>
         )}
         {(declined.length > 0 || expired.length > 0) && (
           <GlassButton
@@ -187,10 +238,14 @@ export default function JobsPage({ active = true }: { active?: boolean }) {
           </GlassButton>
         )}
         {showHidden && declined.length > 0 && (
-          <JobMasonry sort={sort}>{declined.map(renderCard)}</JobMasonry>
+          <JobMasonry sort={sort}>
+            {declined.map((job) => renderCard(job))}
+          </JobMasonry>
         )}
         {showHidden && expired.length > 0 && (
-          <JobMasonry sort={sort}>{expired.map(renderCard)}</JobMasonry>
+          <JobMasonry sort={sort}>
+            {expired.map((job) => renderCard(job))}
+          </JobMasonry>
         )}
       </div>
       <JobDetailsDialog

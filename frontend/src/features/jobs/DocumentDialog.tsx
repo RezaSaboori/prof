@@ -147,12 +147,21 @@ export function DocumentDialog({
   return (
     <>
       <JobDialog
+        bodyKey={
+          processing
+            ? "processing"
+            : !doc.state
+              ? "loading"
+              : editing
+                ? "editor"
+                : "preview"
+        }
+        contentPending={processing || (!doc.state && !doc.error)}
         isOpen={open}
         onClose={askClose}
         title={field === "resume" ? "Resume" : "Cover Letter"}
         className="job-document-dialog"
         animateSize
-        contentPending={!doc.state && !doc.error}
         onContentClick={(event) => {
           if (
             event.target instanceof Element &&

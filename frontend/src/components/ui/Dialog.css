@@ -52,34 +52,15 @@ html:has(.ui-dialog) {
   animation: none;
 }
 
-/* Keep the filtered plate stationary. Move only the body content over it. */
-.ui-dialog:not([data-measured-body])
-  > :is(.ui-dialog__header, .ui-dialog__footer) {
-  animation: ui-fade-in var(--motion-duration-fast) var(--motion-easing-settle);
-}
-.ui-dialog:not([data-measured-body]) .ui-dialog__content {
-  animation: ui-dialog-content-in 160ms var(--motion-easing-settle) 20ms
-    backwards;
-}
-
-@keyframes ui-dialog-content-in {
-  from {
-    opacity: 0.65;
-    transform: translateY(var(--spacing-xs));
-  }
-  to {
-    opacity: 1;
-    transform: none;
+@media (prefers-reduced-motion: no-preference) {
+  .ui-dialog__content[data-motion-reveal="hold"]:not(:focus-within) {
+    opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ui-dialog__viewport::before {
     animation-duration: var(--motion-duration-fast);
-  }
-  .ui-dialog:not([data-measured-body]) .ui-dialog__content {
-    animation: ui-fade-in var(--motion-duration-fast)
-      var(--motion-easing-settle);
   }
 }
 

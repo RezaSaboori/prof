@@ -13,10 +13,5 @@
 }
 
 .ui-motion-swap__face[aria-hidden="true"] {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  inline-size: var(--swap-inline-size, max-content);
-  block-size: var(--swap-block-size, auto);
   pointer-events: none;
 }

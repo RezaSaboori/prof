@@ -42,7 +42,7 @@ export default function DashboardWorkspace({
                 onReview={() => onSelectTab("profile")}
               />
             ) : key === "profile" ? (
-              <ProfilePage resume={resume} />
+              <ProfilePage resume={resume} active={activeTab === "profile"} />
             ) : (
               <JobsPage active={activeTab === "jobs"} />
             ))}

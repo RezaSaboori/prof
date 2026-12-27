@@ -169,6 +169,9 @@
 .profile-record {
   max-block-size: var(--profile-record-limit);
 }
+.profile-records:empty {
+  display: none;
+}
 .profile-record > .container__footer > button {
   color: var(--color-gray1);
 }

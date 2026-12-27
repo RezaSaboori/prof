@@ -2,6 +2,10 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { Surface } from "@/components/ui/Surface";
+import {
+  revealChildren,
+  revealGroup,
+} from "@/components/ui/motion/groupReveal";
 import { MarkdownPreview } from "./MarkdownPreview";
 import { JobIcon } from "./JobIcon";
 import {
@@ -45,6 +49,13 @@ export function JobCard({
   const declined = job.paid === 2;
   const unlocked = job.paid === 1;
   const unavailable = !job.is_available;
+  useLayoutEffect(() => {
+    const section = qualifications.current?.parentElement;
+    if (!expanded || !section) return;
+    const supplemental = section.querySelector<HTMLElement>(".job-consultant");
+    if (supplemental)
+      return revealGroup(supplemental, revealChildren(supplemental));
+  }, [expanded]);
 
   useLayoutEffect(() => {
     const frame = qualifications.current;

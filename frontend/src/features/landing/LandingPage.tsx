@@ -1,10 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { bootstrap } from "@/lib/bootstrap";
 import { useHero } from "./useHero";
 import { GlassLink } from "@/components/ui/GlassLink";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { LandingCard, LandingCardLabel } from "./LandingCard";
+import { revealGroup } from "@/components/ui/motion/groupReveal";
 import "./landing.css";
 import "./hero.css";
 export default function LandingPage() {
@@ -13,6 +14,16 @@ export default function LandingPage() {
   const { key, state } = useLocation();
   const landingSection = state?.landingSection;
   useHero(root);
+  useLayoutEffect(() => {
+    const page = root.current;
+    if (!page) return;
+    return revealGroup(
+      page,
+      page.querySelectorAll<HTMLElement>(
+        "section:not(.hero-section) .section-title, .solution-card, .persona-card, .tier-card, .trust-item",
+      ),
+    );
+  }, []);
   useEffect(() => {
     if (!landingSection) return;
     const section = document.getElementById(landingSection);

@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type AriaAttributes,
@@ -13,6 +14,7 @@ import {
 import { createPortal } from "react-dom";
 import { SearchInput } from "./SearchInput";
 import { useDropdownPosition } from "./useDropdownPosition";
+import { revealGroup } from "../motion/groupReveal";
 import "../inputs.css";
 
 export interface DropdownOption {
@@ -96,6 +98,14 @@ export const DropdownInput = forwardRef<
   const triggerId = props.id ?? id;
   const listId = `${id}-options`;
   const open = Boolean(portalContainer);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (open && list)
+      return revealGroup(
+        list,
+        list.querySelectorAll<HTMLElement>('[role="option"]'),
+      );
+  }, [open]);
   const selectedValues = props.multiple ? props.value : [props.value];
   const displayText =
     props.selectedLabel ??

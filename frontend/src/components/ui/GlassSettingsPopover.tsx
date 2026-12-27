@@ -14,6 +14,7 @@ import {
 } from "react";
 
 import { fadeMotion, motionSettle } from "./motion/motionPresets";
+import { revealChildren, revealGroup } from "./motion/groupReveal";
 import { useReducedMotionPreference } from "./motion/useReducedMotionPreference";
 import "./GlassSettingsPopover.css";
 
@@ -47,21 +48,10 @@ const surfaceMotion: Variants = {
 };
 
 const controlsMotion: Variants = {
-  initial: { opacity: 0, scale: 0.99, filter: "blur(1.5px) brightness(1.08)" },
-  enter: (_custom, current) => ({
-    opacity: 1,
-    scale: 1,
-    filter: "blur(0px) brightness(1)",
-    transition: {
-      delay: Number(current.opacity ?? 0) > 0 ? 0 : 0.035,
-      duration: 0.115,
-      ease: "easeOut",
-    },
-    transitionEnd: { filter: "none" },
-  }),
+  initial: { opacity: 1 },
+  enter: { opacity: 1 },
   exit: {
     opacity: 0,
-    filter: "blur(1px) brightness(1)",
     transition: { duration: 0.075, ease: "easeOut" },
   },
 };
@@ -140,6 +130,12 @@ function SettingsSurface({
 }) {
   const present = useIsPresent();
   const fieldsRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const controls = controlsRef.current;
+    if (controls && present)
+      return revealGroup(controls, revealChildren(controls));
+  }, [present]);
 
   useLayoutEffect(() => {
     const dialog = fieldsRef.current?.closest<HTMLElement>("[role=dialog]");
@@ -171,6 +167,7 @@ function SettingsSurface({
         dir={dir}
       >
         <motion.div
+          ref={controlsRef}
           animate="enter"
           className="glass-settings__controls"
           exit="exit"

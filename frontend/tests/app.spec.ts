@@ -560,10 +560,8 @@ test("search preferences grow within a scrollable body and keep actions in view"
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await settings.click();
-  await expect(dialog.locator(".ui-dialog__content")).toHaveCSS(
-    "animation-name",
-    "ui-fade-in",
-  );
+  await expect(dialog.locator(".ui-dialog__content")).toHaveAttribute("data-motion-reveal", "settled");
+  await expect(dialog.locator(".ui-dialog__content")).toHaveCSS("filter", "none");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(settings).toBeFocused();
@@ -904,6 +902,41 @@ test("profile slides keep drafts, undo, redo, and saves local to each section", 
   await expect(name).toHaveValue("Jane Updated");
   await expect(personal.getByRole("button", { name: "Save Changes" })).toBeVisible();
 });
+test("returning to Profile replays visible skills while slider movement stays quiet", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    const animate = HTMLElement.prototype.animate;
+    HTMLElement.prototype.animate = function (...args) {
+      if (this.matches(".ui-tags__chip")) {
+        const root = document.documentElement;
+        root.dataset.tagReveals = String(Number(root.dataset.tagReveals ?? 0) + 1);
+      }
+      return animate.apply(this, args);
+    };
+  });
+  await page.goto("/dashboard/profile/");
+  const rail = page.getByRole("navigation", { name: "Profile sections" });
+  const skills = rail.getByRole("button", { name: "Skills" });
+  await skills.click();
+  await expect(skills).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("button", { name: "Remove Python" })).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-tag-reveals");
+  const input = page.getByRole("textbox", { name: "Skills", exact: true });
+  await input.fill("Unsubmitted skill");
+  const dashboard = page.getByRole("navigation", { name: "Dashboard navigation" });
+  await dashboard.getByRole("button", { name: "Home", exact: true }).click();
+  await dashboard.getByRole("button", { name: "Profile", exact: true }).click();
+  await expect(input).toHaveValue("Unsubmitted skill");
+  await expect(skills).toHaveAttribute("aria-current", "true");
+  await expect(page.locator("html")).toHaveAttribute("data-tag-reveals", "2");
+  await page.getByRole("button", { name: "Remove Python" }).click();
+  await expect(page.getByRole("button", { name: "Remove SQL" })).toBeFocused();
+  await page.getByRole("button", { name: "Remove SQL" }).press("Enter");
+  await expect(input).toBeFocused();
+  await expect(page.locator(".profile-section--skills .ui-tags__list")).toBeHidden();
+  await input.press("Enter");
+  await expect(page.getByRole("button", { name: "Remove Unsubmitted skill" })).toBeVisible();
+});
 test("PIN and API failures retain server gates", async ({ page, context }) => {
   await context.clearCookies();
   await page.goto("/dashboard/");
@@ -1113,6 +1146,37 @@ test("shared containers, keyboard dropdowns, and dialog focus", async ({
   await expect(
     page.getByRole("button", { name: "Open dialog", exact: true }),
   ).toBeFocused();
+});
+
+test("tab returns and dialog reopens start fresh ordered surface reveals", async ({ page }) => {
+  await page.addInitScript(() => {
+    const animate = HTMLElement.prototype.animate;
+    HTMLElement.prototype.animate = function (...args) {
+      const dataset = document.documentElement.dataset;
+      const panel = this.closest('[role="tabpanel"]');
+      if (panel) dataset.lastPanelReveal = panel.textContent?.trim();
+      if (this.matches(".ui-dialog__header")) {
+        dataset.dialogReveals = String(Number(dataset.dialogReveals ?? 0) + 1);
+      }
+      return animate.apply(this, args);
+    };
+  });
+  await page.goto("/__components/");
+  const rail = page.getByRole("tablist", { name: "General tabs" });
+  const root = page.locator("html");
+  await rail.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await rail.getByRole("tab", { name: "Second" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Second" })).toHaveText("Second panel");
+  await expect(root).toHaveAttribute("data-last-panel-reveal", "Second panel");
+  await rail.getByRole("tab", { name: "Second" }).press("ArrowLeft");
+  await expect(root).toHaveAttribute("data-last-panel-reveal", "First panel");
+  const open = page.getByRole("button", { name: "Open dialog", exact: true });
+  await open.click();
+  await expect(root).toHaveAttribute("data-dialog-reveals", "1");
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await open.click();
+  await expect(root).toHaveAttribute("data-dialog-reveals", "2");
 });
 
 test("toast radius follows message wrapping", async ({ page }) => {

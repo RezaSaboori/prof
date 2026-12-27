@@ -66,7 +66,7 @@ export function DialogBody({
       <div ref={frameRef}>
         <div
           ref={contentRef}
-          className="container-scroll-inset ui-dialog__content ui-optical-content"
+          className="container-scroll-inset ui-dialog__content"
           style={pending ? { minBlockSize: estimatedBodySize } : undefined}
         >
           {children}

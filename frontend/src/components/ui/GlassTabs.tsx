@@ -6,6 +6,7 @@ import { observeGlassTabIndicator } from "./observeGlassTabIndicator";
 import { observeGlassTabForeground } from "./observeGlassTabForeground";
 import { observeIslandSwipe } from "./observeIslandSwipe";
 import "./GlassTabs.css";
+import { revealChildren, revealGroup } from "./motion/groupReveal";
 
 export type GlassTabsProps = TabsProps & {
   railTarget?: HTMLElement;
@@ -49,9 +50,19 @@ function PortaledTab({
   );
 }
 
-function PortaledTabPanel({ state, values }: PortaledTabState) {
+function PortaledTabPanel({
+  state,
+  values,
+  reveal,
+}: PortaledTabState & { reveal: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const { tabPanelProps } = useTabPanel({}, state, ref);
+  const revealOnMount = useRef(reveal);
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (revealOnMount.current && root)
+      return revealGroup(root, revealChildren(root));
+  }, []);
   if (!state.selectedItem?.props.children) return null;
   return (
     <div
@@ -74,6 +85,11 @@ function PortaledTabs({
     ...props,
     ref: railRef,
   });
+  const previousKey = useRef(state.selectedKey);
+  const revealPanel = previousKey.current !== state.selectedKey;
+  useLayoutEffect(() => {
+    previousKey.current = state.selectedKey;
+  }, [state.selectedKey]);
   // HeroUI's custom `as` path forwards selection props to its base div.
   // Render the library's ARIA tab list directly at the portal destination.
   return (
@@ -93,7 +109,12 @@ function PortaledTabs({
         </div>,
         target,
       )}
-      <PortaledTabPanel key={state.selectedKey} state={state} values={values} />
+      <PortaledTabPanel
+        key={state.selectedKey}
+        state={state}
+        values={values}
+        reveal={revealPanel}
+      />
     </>
   );
 }
@@ -132,6 +153,32 @@ export function GlassTabs({
     };
 
     const selectedSelector = '[role="tab"][aria-selected="true"]';
+    let currentPanelId: string | null = null;
+    let stopPanel: (() => void) | undefined;
+    const showPanel = () => {
+      const id = rail
+        .querySelector(selectedSelector)
+        ?.getAttribute("aria-controls");
+      const panel = id ? document.getElementById(id) : null;
+      if (!panel || id === currentPanelId) return;
+      const changed = currentPanelId !== null;
+      currentPanelId = id ?? null;
+      if (!changed) return;
+      stopPanel?.();
+      stopPanel = revealGroup(panel, revealChildren(panel));
+    };
+    const panels = !railTarget && new MutationObserver(showPanel);
+    if (panels) {
+      const host = scrollHost?.parentElement ?? rail.parentElement;
+      if (host)
+        panels.observe(host, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          attributeFilter: ["aria-selected"],
+        });
+      showPanel();
+    }
     const stopIndicator = observeGlassTabIndicator(
       rail,
       selectedSelector,
@@ -145,6 +192,8 @@ export function GlassTabs({
         })
       : undefined;
     return () => {
+      if (panels) panels.disconnect();
+      stopPanel?.();
       stopSwipe?.();
       stopIndicator();
       stopForeground();
@@ -160,7 +209,7 @@ export function GlassTabs({
       tab: "ui-glass-tabs__tab glass-tab-rail__button",
       cursor: "ui-glass-tabs__cursor",
       tabContent: "ui-glass-tabs__label",
-      panel: `ui-glass-tabs__panel${animatePanel ? " ui-panel-reveal" : ""}`,
+      panel: "ui-glass-tabs__panel",
     },
     disableCursorAnimation: true,
   };

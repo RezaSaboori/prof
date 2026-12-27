@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type Key } from "react";
 import { dialogResizeDuration, motionEasing } from "./motionPresets";
 import { useReducedMotionPreference } from "./useReducedMotionPreference";
+import { revealChildren, revealGroup } from "./groupReveal";
 
 export function useSurfaceReveal({
   enabled,
@@ -47,16 +48,38 @@ export function useSurfaceReveal({
     let needsReveal = true;
     let disposed = false;
     let viewportFrame = 0;
+    let revealHeader = true;
+    let revealFooter = true;
+    let stopReveal: (() => void) | undefined;
 
     const isWaiting = () =>
       inputs.current.pending ||
       !!content.querySelector("[data-motion-pending]");
 
     const reveal = () => {
-      if (disposed || !needsReveal || waiting || opening || resizeAnimation)
+      if (disposed || opening) return;
+      const header = revealHeader
+        ? shell?.querySelector<HTMLElement>(":scope > .ui-dialog__header")
+        : null;
+      revealHeader = false;
+      if (waiting || resizeAnimation) {
+        if (header) stopReveal = revealGroup(shell ?? content, [header]);
         return;
+      }
+      if (!needsReveal) return;
       needsReveal = false;
-      content.dataset.motionReveal = "reveal";
+      content.dataset.motionReveal = "settled";
+      stopReveal?.();
+      const bodyItems = revealChildren(content).flatMap(dialogRevealItems);
+      const footer =
+        revealFooter &&
+        shell?.querySelector<HTMLElement>(":scope > .ui-dialog__footer");
+      stopReveal = revealGroup(shell ?? content, [
+        ...(header ? [header] : []),
+        ...bodyItems,
+        ...(footer ? revealChildren(footer) : []),
+      ]);
+      revealFooter = false;
     };
 
     const measure = () => {
@@ -168,10 +191,29 @@ export function useSurfaceReveal({
       viewport.removeEventListener("resize", measureViewport);
       cancelAnimationFrame(viewportFrame);
       resizeAnimation?.cancel();
+      stopReveal?.();
       frame.style.removeProperty("block-size");
       update.current = undefined;
     };
   }, [enabled, reducedMotion, resize]);
 
   return { frameRef, contentRef };
+}
+
+function dialogRevealItems(item: HTMLElement): HTMLElement[] {
+  if (item.matches(".ui-tags"))
+    return Array.from(
+      item.querySelectorAll<HTMLElement>(".ui-tags__chip, .ui-input-shell"),
+    );
+  if (item.matches(".ui-grid-card"))
+    return Array.from(item.children).flatMap((child) =>
+      child instanceof HTMLElement
+        ? child.matches(".container__body")
+          ? revealChildren(child).flatMap(dialogRevealItems)
+          : [child]
+        : [],
+    );
+  if (item.matches(".grid_container, .ui-stack"))
+    return revealChildren(item).flatMap(dialogRevealItems);
+  return [item];
 }

@@ -118,7 +118,7 @@ export function Dialog({
         {(onClose) => (
           <>
             <div className="container__header ui-dialog__header">
-              <div className="ui-dialog__heading">
+              <div className="ui-dialog__heading" data-reveal-face>
                 <ModalHeader>
                   <h2>{title}</h2>
                 </ModalHeader>
@@ -151,7 +151,7 @@ export function Dialog({
             </div>
             <DialogBody
               resize={animateSize}
-              reveal={measuredBody}
+              reveal
               pending={contentPending}
               contentKey={bodyKey}
               estimatedBodySize={estimatedBodySize}

@@ -40,11 +40,29 @@ test("job cards preserve layout, disclosures, details, and document composers", 
   });
 
   await page.setViewportSize({ width: 1920, height: 900 });
+  await page.addInitScript(() => {
+    const animate = HTMLElement.prototype.animate;
+    HTMLElement.prototype.animate = function (...args) {
+      if (this.matches("[data-job-placeholder] .jobs-result-paint")) {
+        const dataset = document.documentElement.dataset;
+        dataset.placeholderReveals = String(Number(dataset.placeholderReveals ?? 0) + 1);
+      }
+      return animate.apply(this, args);
+    };
+  });
   await page.goto("/dashboard/jobs/");
+  const pause = await page.addStyleTag({
+    content: ".jobs-result-paint[data-loading-handoff] > * { animation-play-state: paused !important; }",
+  });
+  const gridLocator = page.locator(".jobs-grid").first();
+  let loadingTop = 0;
   try {
     await expect(page.getByRole("heading", { name: "Your Jobs" })).toBeVisible();
     await expect(page.locator(".jobs-grid .prof-job .container__body .ui-skeleton"))
       .toHaveCount(2);
+    await expect(page.getByRole("button", { name: "Sort by: Score" })).toBeDisabled();
+    await expect(page.locator("html")).toHaveAttribute("data-placeholder-reveals", "2");
+    loadingTop = (await gridLocator.boundingBox())!.y;
   } finally {
     releaseJobs();
   }
@@ -52,6 +70,16 @@ test("job cards preserve layout, disclosures, details, and document composers", 
   const second = page.locator("[data-job-id='43']");
   const below = page.locator("[data-job-id='44']");
   const otherColumn = page.locator("[data-job-id='45']");
+  await expect(gridLocator.locator("[data-job-id] .jobs-placeholder")).toHaveCount(2);
+  expect((await gridLocator.boundingBox())!.y).toBeCloseTo(loadingTop, 0);
+  const firstSlot = (await card.boundingBox())!;
+  const secondSlot = (await second.boundingBox())!;
+  expect(secondSlot.x).toBeGreaterThan(firstSlot.x + firstSlot.width);
+  expect(secondSlot.y).toBeCloseTo(firstSlot.y, 0);
+  expect((await below.boundingBox())!.y).toBeGreaterThan(firstSlot.y + firstSlot.height);
+  expect((await card.locator(".jobs-placeholder").boundingBox())!.y).toBeCloseTo(firstSlot.y, 0);
+  await pause.evaluate((style) => style.remove());
+  await expect(gridLocator.locator("[data-job-id] .jobs-placeholder")).toHaveCount(0);
   await expect(card.getByText("24 applicants")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const gap = await page

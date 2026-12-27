@@ -16,7 +16,7 @@ export const MotionSwap = forwardRef<HTMLSpanElement, MotionSwapProps>(
 
     return (
       <span ref={ref} className={`ui-motion-swap ${className}`}>
-        <AnimatePresence initial={false}>
+        <AnimatePresence initial={false} mode="wait">
           <MotionSwapFace key={value} variants={variants}>
             {children}
           </MotionSwapFace>

@@ -31,8 +31,8 @@ export function JobMasonry({
       grid.dataset.masonry = "";
       grid.style.setProperty("--job-column-width", `${cardWidth}px`);
       const heights = Array<number>(count).fill(0);
-      const cardHeights = cards.map(
-        (card) => card.getBoundingClientRect().height,
+      const cardHeights = cards.map((card) =>
+        parseFloat(getComputedStyle(card).height),
       );
 
       cards.forEach((card, index) => {

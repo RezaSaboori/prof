@@ -1,8 +1,9 @@
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { Field } from "@/components/ui/Field";
 import { SingleLineInput } from "@/components/ui/inputs/SingleLineInput";
 import { TagInput } from "@/components/ui/TagInput";
+import { revealGroup } from "@/components/ui/motion/groupReveal";
 import { ProfileChangeActions } from "./ProfileChangeActions";
 import { GlassButton } from "@/components/ui/GlassButton";
 import { StatusMessage } from "@/components/ui/StatusMessage";
@@ -22,7 +23,13 @@ const headings = [
   "Skills",
 ];
 
-export default function ProfilePage({ resume }: { resume: ResumeOnboarding }) {
+export default function ProfilePage({
+  resume,
+  active,
+}: {
+  resume: ResumeOnboarding;
+  active: boolean;
+}) {
   const profile = useProfile(resume),
     { value, update, busy, loaded } = profile;
   const blocker = useUnsavedChanges(profile.dirty);
@@ -30,6 +37,29 @@ export default function ProfilePage({ resume }: { resume: ResumeOnboarding }) {
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
   const [activeSlide, setActiveSlide] = useState(0);
+
+  useLayoutEffect(() => {
+    const viewport = form.current;
+    if (!active || loading || !viewport) return;
+    const top = viewport.getBoundingClientRect().top;
+    const slides = Array.from(
+      viewport.querySelectorAll<HTMLElement>(".profile-slide"),
+    );
+    const slide = slides.reduce<HTMLElement | undefined>(
+      (nearest, candidate) =>
+        !nearest ||
+        Math.abs(candidate.getBoundingClientRect().top - top) <
+          Math.abs(nearest.getBoundingClientRect().top - top)
+          ? candidate
+          : nearest,
+      undefined,
+    );
+    if (!slide) return;
+    const items = slide.querySelectorAll<HTMLElement>(
+      ".profile-slide__content > h1, .profile-section > .container__header, .profile-section .profile-fields > *, .profile-section .ui-tags__chip, .profile-section > .container__footer > button",
+    );
+    return revealGroup(viewport, items);
+  }, [active, loading]);
 
   const updatePagination = () => {
     const viewport = form.current;

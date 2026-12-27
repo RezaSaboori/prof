@@ -35,6 +35,54 @@
   translate: var(--job-x, 0) var(--job-y, 0);
 }
 
+.jobs-result-paint {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.jobs-result-paint[data-loading-handoff] > .jobs-result-content,
+.jobs-result-paint[data-loading-handoff] > .jobs-placeholder {
+  animation-duration: var(--motion-duration-normal);
+  animation-timing-function: var(--motion-easing-settle);
+  animation-delay: var(--job-handoff-delay);
+  animation-fill-mode: both;
+}
+
+.jobs-result-paint[data-loading-handoff] > .jobs-result-content {
+  animation-name: job-result-in;
+}
+
+.jobs-result-paint[data-loading-handoff] > .jobs-placeholder {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation-name: job-placeholder-out;
+}
+
+.jobs-result-paint[data-loading-handoff] > .jobs-placeholder > .prof-job {
+  min-block-size: 100%;
+}
+
+@keyframes job-result-in {
+  from {
+    opacity: 0;
+    scale: 0.985;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes job-placeholder-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 .jobs-hidden-toggle .job-icon {
   transition: rotate var(--motion-duration-normal) var(--motion-easing-settle);
 }

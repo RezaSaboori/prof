@@ -1,9 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CardGrid } from "@/components/ui/CardGrid";
-import {
-  motionEasing,
-  motionItemStaggerMs,
-} from "@/components/ui/motion/motionPresets";
+import { revealGroup } from "@/components/ui/motion/groupReveal";
 import { useDashboardSearch } from "./DashboardSearchContext";
 import { DashboardMessageCard } from "./DashboardMessageCard";
 import { DashboardActionCard } from "./DashboardActionCard";
@@ -29,32 +26,18 @@ export default function DashboardPage({
   const page = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = page.current;
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (!element || preference.matches) return;
-    const cards = element.querySelectorAll(".dashboard-grid > .ui-grid-card");
-    const animations = Array.from(cards, (card, index) =>
-      card.animate(
-        [
-          { opacity: 0, transform: "translateY(12px) scale(0.97)" },
-          { opacity: 1, transform: "none" },
-        ],
-        {
-          duration: 280,
-          delay: Math.min(index, 5) * motionItemStaggerMs,
-          easing: motionEasing,
-          fill: "backwards",
-        },
-      ),
+    if (!element || !active) return;
+    const stop = revealGroup(
+      element,
+      element.querySelectorAll<HTMLElement>(".dashboard-grid > .ui-grid-card"),
     );
-    const cancel = () => animations.forEach((animation) => animation.cancel());
-    element.addEventListener("focusin", cancel);
-    preference.addEventListener("change", cancel);
+    if (!stop) return;
+    element.addEventListener("focusin", stop, { once: true });
     return () => {
-      cancel();
-      element.removeEventListener("focusin", cancel);
-      preference.removeEventListener("change", cancel);
+      element.removeEventListener("focusin", stop);
+      stop();
     };
-  }, []);
+  }, [active]);
   const [mode, setMode] = useState("find");
   const [count, setCount] = useState(1);
   const [visible, setVisible] = useState(!document.hidden);
